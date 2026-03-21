@@ -360,11 +360,11 @@ fn implementation_style_is_finding(assessment: Option<&ImplementationStyleAssess
 }
 
 fn external_purity_rule_id(category: ExternalPurityCategory) -> String {
-    format!("external_purity_{}", category)
+    format!("external_purity_{category}")
 }
 
 fn implementation_style_rule_id(category: ImplementationStyleCategory) -> String {
-    format!("implementation_style_{}", category)
+    format!("implementation_style_{category}")
 }
 
 fn assessment_sarif_rule_description(rule_id: &str) -> String {

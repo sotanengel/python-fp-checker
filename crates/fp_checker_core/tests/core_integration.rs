@@ -87,14 +87,14 @@ fn load_config_from_pyproject_reads_tool_section() {
 
 #[test]
 fn function_assessment_separates_purity_from_reassignment() {
-    let source = r#"
+    let source = r"
 def sum_positive(xs):
     total = 0
     for x in xs:
         if x > 0:
             total = total + x
     return total
-"#;
+";
     let report = check_code(source, "memory.py", &CheckerConfig::default());
     let assessment = &report.files[0].function_assessments[0];
     let purity = assessment.external_purity.as_ref().unwrap();
@@ -121,13 +121,13 @@ fn function_assessment_reports_impure_io_without_reassignment() {
 
 #[test]
 fn local_mutation_stays_pure_but_is_reported_in_style_assessment() {
-    let source = r#"
+    let source = r"
 def build(xs):
     out = []
     for x in xs:
         out.append(x * 2)
     return out
-"#;
+";
     let report = check_code(source, "memory.py", &CheckerConfig::default());
     let assessment = &report.files[0].function_assessments[0];
     let purity = assessment.external_purity.as_ref().unwrap();
@@ -159,7 +159,7 @@ fn unknown_call_behavior_can_mark_functions_as_impure() {
 
 #[test]
 fn nonlocal_cumulative_assignment_is_tracked_as_reassignment() {
-    let source = r#"
+    let source = r"
 def outer():
     count = 0
     def inner():
@@ -167,7 +167,7 @@ def outer():
         count = count + 1
         return count
     return inner
-"#;
+";
     let report = check_code(source, "memory.py", &CheckerConfig::default());
     let assessment = report.files[0]
         .function_assessments
@@ -189,13 +189,13 @@ def outer():
 
 #[test]
 fn closure_reads_are_treated_as_external_state() {
-    let source = r#"
+    let source = r"
 def outer():
     seed = []
     def inner():
         return seed
     return inner
-"#;
+";
     let report = check_code(source, "memory.py", &CheckerConfig::default());
     let assessment = report.files[0]
         .function_assessments

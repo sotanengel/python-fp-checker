@@ -179,7 +179,6 @@ fn visit_statements_for_purity(
 ) {
     for statement in statements {
         match &statement.kind {
-            StatementKind::FunctionDef(_) | StatementKind::ClassDef { .. } => {}
             StatementKind::Return { value } => {
                 if let Some(value) = value {
                     visit_expression_for_purity(value, context, ExpressionUsage::Normal, builder);
@@ -290,7 +289,9 @@ fn visit_statements_for_purity(
             StatementKind::Expression { expression } => {
                 visit_expression_for_purity(expression, context, ExpressionUsage::Normal, builder);
             }
-            StatementKind::Import { .. }
+            StatementKind::FunctionDef(_)
+            | StatementKind::ClassDef { .. }
+            | StatementKind::Import { .. }
             | StatementKind::ControlFlow { .. }
             | StatementKind::Other { .. } => {}
         }
@@ -369,7 +370,6 @@ fn visit_expression_for_purity(
     }
 
     match &expression.kind {
-        ExpressionKind::Name { .. } | ExpressionKind::Constant { .. } | ExpressionKind::Lambda => {}
         ExpressionKind::Attribute { value, .. }
         | ExpressionKind::Unary { operand: value, .. }
         | ExpressionKind::Await { value }
@@ -468,7 +468,10 @@ fn visit_expression_for_purity(
                 visit_expression_for_purity(step, context, ExpressionUsage::Normal, builder);
             }
         }
-        ExpressionKind::Other { .. } => {}
+        ExpressionKind::Name { .. }
+        | ExpressionKind::Constant { .. }
+        | ExpressionKind::Lambda
+        | ExpressionKind::Other { .. } => {}
     }
 }
 
@@ -731,7 +734,6 @@ fn visit_statements_for_style(
 
     for statement in statements {
         match &statement.kind {
-            StatementKind::FunctionDef(_) | StatementKind::ClassDef { .. } => {}
             StatementKind::Assign {
                 targets,
                 value,
@@ -828,7 +830,9 @@ fn visit_statements_for_style(
             StatementKind::Expression { expression } => {
                 visit_expression_for_style(expression, metrics);
             }
-            StatementKind::Import { .. }
+            StatementKind::FunctionDef(_)
+            | StatementKind::ClassDef { .. }
+            | StatementKind::Import { .. }
             | StatementKind::Global { .. }
             | StatementKind::Nonlocal { .. }
             | StatementKind::ControlFlow { .. }

@@ -244,7 +244,7 @@ impl Rule for ExternalStateSideEffectRule {
         RuleId::ExternalStateSideEffect
     }
 
-    fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+    fn check(&self, module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
         let parameter_names = function
             .parameters
             .iter()
@@ -256,7 +256,7 @@ impl Rule for ExternalStateSideEffectRule {
             .cloned()
             .collect::<BTreeSet<_>>();
         let declared_globals = collect_declared_globals(function);
-        let module_globals = _module
+        let module_globals = module
             .globals
             .iter()
             .map(|binding| binding.name.clone())
@@ -1446,8 +1446,7 @@ fn is_class_state_mutation_call(path: &str) -> bool {
 
 pub(crate) fn ambient_dependency_path(path: &str) -> Option<&str> {
     match path {
-        "eval" | "exec" | "compile" => Some(path),
-        "globals" | "locals" | "vars" => Some(path),
+        "eval" | "exec" | "compile" | "globals" | "locals" | "vars" => Some(path),
         "os.getenv" | "os.getenvb" | "os.getcwd" | "pathlib.Path.cwd" | "pathlib.Path.home" => {
             Some(path)
         }
@@ -1457,17 +1456,13 @@ pub(crate) fn ambient_dependency_path(path: &str) -> Option<&str> {
 
 fn referential_transparency_call_hint(path: &str) -> Option<&'static str> {
     match ambient_dependency_path(path) {
-        Some("eval") | Some("exec") | Some("compile") => {
+        Some("eval" | "exec" | "compile") => {
             Some("Avoid dynamic execution; use explicit branching or a safe parser instead.")
         }
-        Some("globals") | Some("locals") | Some("vars") => {
+        Some("globals" | "locals" | "vars") => {
             Some("Do not depend on implicit namespaces; accept the required values as arguments.")
         }
-        Some("os.getenv")
-        | Some("os.getenvb")
-        | Some("os.getcwd")
-        | Some("pathlib.Path.cwd")
-        | Some("pathlib.Path.home") => {
+        Some("os.getenv" | "os.getenvb" | "os.getcwd" | "pathlib.Path.cwd" | "pathlib.Path.home") => {
             Some("Resolve environment and working-directory dependencies at the call site and inject the resulting values.")
         }
         _ => None,
