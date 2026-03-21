@@ -1,0 +1,23 @@
+[build-system]
+requires = ["maturin>=1.8,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "fp-checker"
+version = "0.1.0"
+description = "Python コードに対して関数型プログラミングのルール違反を検査するツール"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { file = "LICENSE" }
+keywords = ["python", "functional-programming", "lint", "static-analysis"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Rust",
+  "Topic :: Software Development :: Quality Assurance",
+]
+
+[tool.maturin]
+manifest-path = "crates/fp_checker_py/Cargo.toml"
+module-name = "fp_checker"
+bindings = "pyo3"

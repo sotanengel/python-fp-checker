@@ -1,0 +1,88 @@
+# fp-checker
+
+Python コードを解析し、関数型プログラミングのルールに反した関数を検査する Rust 製ツールです。CLI と Python API の両方を提供し、結果は text / JSON の両形式で出力できます。
+
+## どこを見れば何が分かるか
+
+- 機能概要: [docs/features.md](docs/features.md)
+- ルール仕様: [docs/rules.md](docs/rules.md)
+- CLI / Python API の使い方: [docs/usage.md](docs/usage.md)
+- 設定ファイル仕様: [docs/configuration.md](docs/configuration.md)
+- 開発方法と Dev Container: [docs/development.md](docs/development.md)
+- CI / セキュリティ方針: [docs/quality-and-security.md](docs/quality-and-security.md)
+
+## 現在の実装範囲
+
+- Rust workspace: `fp_checker_core`, `fp_checker_cli`, `fp_checker_py`
+- Python 構文解析: `rustpython-parser` ベースの adapter
+- ignore デコレータ: `@fp_ignore` を既定値としてサポート
+- MVP ルール:
+  - 可変グローバル状態
+  - 代入の多用
+  - 直接 I/O
+  - 非決定的呼び出し
+  - 外部状態への副作用
+  - ミュータブルなデフォルト引数
+  - 直接的な effectful call
+  - `global` / `nonlocal`
+- 出力形式: text / JSON
+- CLI / Python API / `pyproject.toml` 設定対応
+- CI 上の Python smoke test: 3.9 / 3.10 / 3.11 / 3.12
+
+## クイックスタート
+
+### CLI
+
+```bash
+cargo run -p fp_checker_cli -- check tests/fixtures/sample_project
+```
+
+```bash
+cargo run -p fp_checker_cli -- check tests/fixtures/sample_project --format json
+```
+
+### Python API
+
+```bash
+maturin develop --manifest-path crates/fp_checker_py/Cargo.toml
+python3 -c "import fp_checker; print(fp_checker.available_rules())"
+```
+
+```python
+import fp_checker
+
+print(fp_checker.check_code("def f(items=[]):\n    return items", format="json"))
+```
+
+## 開発コマンド
+
+```bash
+cargo check
+cargo fmt --check
+cargo clippy --all-targets -- -D warnings
+cargo test
+```
+
+## リポジトリ構成
+
+```text
+.
+├── crates/
+│   ├── fp_checker_cli/
+│   ├── fp_checker_core/
+│   └── fp_checker_py/
+├── docs/
+├── python/
+│   └── examples/
+├── tests/
+│   └── fixtures/
+├── .devcontainer/
+├── .github/
+│   ├── dependabot.yml
+│   └── workflows/
+├── Cargo.toml
+├── pyproject.toml
+├── CONTRIBUTING.md
+├── SECURITY.md
+└── CHANGELOG.md
+```

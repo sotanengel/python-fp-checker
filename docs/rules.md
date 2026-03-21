@@ -1,0 +1,37 @@
+# ルール一覧
+
+## `mutable_global_state`
+
+可変なグローバル状態の参照または更新を検出します。
+
+## `assignment_overuse`
+
+代入の多い関数を検出します。現在は 4 箇所以上を警告対象とします。
+
+## `direct_io`
+
+`print`, `input`, `open`, `Path.read_text`, `Path.write_text` などの直接 I/O を検出します。
+
+## `non_deterministic_use`
+
+`random.*`, `time.time`, `datetime.datetime.now`, `uuid.uuid4` などの非決定的要素を検出します。
+
+## `external_state_side_effect`
+
+属性代入、添字代入、`.append()`, `.save()`, `.commit()` など外部状態を変化させる呼び出しを検出します。
+
+## `mutable_default_argument`
+
+`[]`, `{}`, `set()`, `list()` などのミュータブルなデフォルト引数を検出します。
+
+## `direct_effectful_call`
+
+`logging.*`, `requests.*`, `subprocess.*`, `print`, `open` のような副作用呼び出しを検出します。
+
+## `global_nonlocal_usage`
+
+`global` / `nonlocal` の使用を検出します。
+
+## `parse_error`
+
+構文エラーを Diagnostic として返します。プロセスはクラッシュしません。

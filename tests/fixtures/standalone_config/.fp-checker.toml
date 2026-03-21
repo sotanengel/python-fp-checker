@@ -1,0 +1,6 @@
+format = "text"
+fail_on = "warning"
+ignore_decorator_name = "custom_ignore"
+rules = ["direct_io"]
+include = ["src/**/*.py"]
+exclude = ["src/generated/**/*.py"]

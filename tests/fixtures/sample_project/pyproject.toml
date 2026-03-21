@@ -1,0 +1,5 @@
+[tool.fp_checker]
+format = "json"
+fail_on = "error"
+ignore_decorator_name = "fp_ignore"
+rules = ["mutable_global_state", "mutable_default_argument"]

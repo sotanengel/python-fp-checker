@@ -1,0 +1,17 @@
+# 機能概要
+
+`fp-checker` は Python ソースコードを解析し、関数ごとに副作用や非決定性を検査するツールです。
+
+## 提供する機能
+
+- Python ファイル / ディレクトリの再帰検査
+- `@fp_ignore` による関数単位の除外
+- CLI と Python API の両提供
+- text / JSON 出力
+- `pyproject.toml` または `.fp-checker.toml` による設定
+
+## コア構成
+
+- `fp_checker_core`: ドメインモデル、parser adapter、ルールエンジン、formatter
+- `fp_checker_cli`: コマンドラインインターフェース
+- `fp_checker_py`: PyO3 による Python バインディング
