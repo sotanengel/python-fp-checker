@@ -227,6 +227,103 @@ impl Diagnostic {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ExternalPurityCategory {
+    Pure,
+    ImpureReadsExternalState,
+    ImpureWritesExternalState,
+    ImpureDirectIo,
+    ImpureNondeterministic,
+    ImpureUnknownCall,
+    ImpureExceptionalControlDependency,
+}
+
+impl fmt::Display for ExternalPurityCategory {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let value = match self {
+            Self::Pure => "pure",
+            Self::ImpureReadsExternalState => "impure_reads_external_state",
+            Self::ImpureWritesExternalState => "impure_writes_external_state",
+            Self::ImpureDirectIo => "impure_direct_io",
+            Self::ImpureNondeterministic => "impure_nondeterministic",
+            Self::ImpureUnknownCall => "impure_unknown_call",
+            Self::ImpureExceptionalControlDependency => "impure_exceptional_control_dependency",
+        };
+        f.write_str(value)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum ImplementationStyleCategory {
+    NoReassignment,
+    HasReassignment,
+    ReassignmentHeavy,
+    HasMutation,
+    MutationHeavy,
+    ImperativeStyleHigh,
+}
+
+impl fmt::Display for ImplementationStyleCategory {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let value = match self {
+            Self::NoReassignment => "no_reassignment",
+            Self::HasReassignment => "has_reassignment",
+            Self::ReassignmentHeavy => "reassignment_heavy",
+            Self::HasMutation => "has_mutation",
+            Self::MutationHeavy => "mutation_heavy",
+            Self::ImperativeStyleHigh => "imperative_style_high",
+        };
+        f.write_str(value)
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ExternalPurityReason {
+    pub category: ExternalPurityCategory,
+    pub message: String,
+    pub location: SourceSpan,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ExternalPurityAssessment {
+    pub primary: ExternalPurityCategory,
+    pub severity: Severity,
+    pub categories: Vec<ExternalPurityCategory>,
+    pub reasons: Vec<ExternalPurityReason>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct StyleMetrics {
+    pub reassignment_count: usize,
+    pub cumulative_reassignment_count: usize,
+    pub mutation_count: usize,
+    pub loop_count: usize,
+    pub branch_count: usize,
+    pub max_nesting_depth: usize,
+    pub intermediate_variable_count: usize,
+    pub imperative_score: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ImplementationStyleAssessment {
+    pub primary: ImplementationStyleCategory,
+    pub severity: Severity,
+    pub categories: Vec<ImplementationStyleCategory>,
+    pub metrics: StyleMetrics,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FunctionAssessment {
+    pub name: String,
+    pub qualified_name: String,
+    pub class_name: Option<String>,
+    pub location: SourceSpan,
+    pub external_purity: Option<ExternalPurityAssessment>,
+    pub implementation_style: Option<ImplementationStyleAssessment>,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct IgnoreDirective {
     pub decorator_name: String,

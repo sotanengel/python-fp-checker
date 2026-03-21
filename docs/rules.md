@@ -1,5 +1,39 @@
 # ルール一覧
 
+`fp-checker` は 2 層で結果を返します。
+
+- function assessment: 関数ごとの `external_purity` と `implementation_style`
+- diagnostic rules: 既存の flat なルール ID ベース警告
+
+## Function assessments
+
+### `external_purity`
+
+関数が外部状態や effect boundary に触れるかを分類します。
+
+- `pure`
+- `impure_reads_external_state`
+- `impure_writes_external_state`
+- `impure_direct_io`
+- `impure_nondeterministic`
+- `impure_unknown_call`
+- `impure_exceptional_control_dependency`
+
+### `implementation_style`
+
+関数内部の書き方を purity と分離して分類します。
+
+- `no_reassignment`
+- `has_reassignment`
+- `reassignment_heavy`
+- `has_mutation`
+- `mutation_heavy`
+- `imperative_style_high`
+
+`assignment_overuse` などの legacy diagnostic は残りますが、再代入や local mutation の全体像はまず `implementation_style` を見る想定です。
+
+## Diagnostic rules
+
 ## `mutable_global_state`
 
 可変なグローバル状態の参照または更新を検出します。
@@ -18,7 +52,7 @@
 
 ## `external_state_side_effect`
 
-属性代入、添字代入、`.append()`, `.save()`, `.commit()` など外部状態を変化させる呼び出しを検出します。
+属性代入、添字代入、`.append()`, `.save()`, `.commit()` など外部状態を変化させる呼び出しを検出します。ローカル collection への mutation は初期方針ではここに含めず、`implementation_style` 側へ寄せます。
 
 ## `mutable_default_argument`
 

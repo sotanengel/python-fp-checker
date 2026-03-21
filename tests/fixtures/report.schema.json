@@ -157,7 +157,13 @@
     "fileReport": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["path", "checked_functions", "ignored_functions", "diagnostics"],
+      "required": [
+        "path",
+        "checked_functions",
+        "ignored_functions",
+        "function_assessments",
+        "diagnostics"
+      ],
       "properties": {
         "path": {
           "type": "string"
@@ -170,11 +176,199 @@
           "type": "integer",
           "minimum": 0
         },
+        "function_assessments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/functionAssessment"
+          }
+        },
         "diagnostics": {
           "type": "array",
           "items": {
             "$ref": "#/$defs/diagnostic"
           }
+        }
+      }
+    },
+    "externalPurityCategory": {
+      "type": "string",
+      "enum": [
+        "pure",
+        "impure_reads_external_state",
+        "impure_writes_external_state",
+        "impure_direct_io",
+        "impure_nondeterministic",
+        "impure_unknown_call",
+        "impure_exceptional_control_dependency"
+      ]
+    },
+    "implementationStyleCategory": {
+      "type": "string",
+      "enum": [
+        "no_reassignment",
+        "has_reassignment",
+        "reassignment_heavy",
+        "has_mutation",
+        "mutation_heavy",
+        "imperative_style_high"
+      ]
+    },
+    "externalPurityReason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["category", "message", "location"],
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/externalPurityCategory"
+        },
+        "message": {
+          "type": "string"
+        },
+        "location": {
+          "$ref": "#/$defs/sourceSpan"
+        }
+      }
+    },
+    "externalPurityAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary", "severity", "categories", "reasons"],
+      "properties": {
+        "primary": {
+          "$ref": "#/$defs/externalPurityCategory"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "error"]
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/externalPurityCategory"
+          }
+        },
+        "reasons": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/externalPurityReason"
+          }
+        }
+      }
+    },
+    "styleMetrics": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reassignment_count",
+        "cumulative_reassignment_count",
+        "mutation_count",
+        "loop_count",
+        "branch_count",
+        "max_nesting_depth",
+        "intermediate_variable_count",
+        "imperative_score"
+      ],
+      "properties": {
+        "reassignment_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cumulative_reassignment_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mutation_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "loop_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "branch_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "max_nesting_depth": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "intermediate_variable_count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "imperative_score": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "implementationStyleAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["primary", "severity", "categories", "metrics"],
+      "properties": {
+        "primary": {
+          "$ref": "#/$defs/implementationStyleCategory"
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "error"]
+        },
+        "categories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/implementationStyleCategory"
+          }
+        },
+        "metrics": {
+          "$ref": "#/$defs/styleMetrics"
+        }
+      }
+    },
+    "functionAssessment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "qualified_name",
+        "class_name",
+        "location",
+        "external_purity",
+        "implementation_style"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "qualified_name": {
+          "type": "string"
+        },
+        "class_name": {
+          "type": ["string", "null"]
+        },
+        "location": {
+          "$ref": "#/$defs/sourceSpan"
+        },
+        "external_purity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/externalPurityAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "implementation_style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/implementationStyleAssessment"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       }
     }
