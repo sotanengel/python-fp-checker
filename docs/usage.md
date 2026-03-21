@@ -2,6 +2,22 @@
 
 ## CLI
 
+PyPI からインストール:
+
+```bash
+pip install fp-checker
+```
+
+ヘルプ:
+
+```bash
+fp-checker --help
+```
+
+```bash
+python -m fp_checker --help
+```
+
 単一ファイル:
 
 ```bash

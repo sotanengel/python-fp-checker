@@ -4,7 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "fp-checker"
-version = "0.1.1"
+version = "0.1.2"
 description = "A Rust-powered checker for Python functions that violate functional-programming-oriented rules"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -28,7 +28,11 @@ Homepage = "https://github.com/sotanengel/python-fp-checker"
 Repository = "https://github.com/sotanengel/python-fp-checker"
 Issues = "https://github.com/sotanengel/python-fp-checker/issues"
 
+[project.scripts]
+fp-checker = "fp_checker.__main__:main"
+
 [tool.maturin]
 manifest-path = "crates/fp_checker_py/Cargo.toml"
-module-name = "fp_checker"
+module-name = "fp_checker._fp_checker"
 bindings = "pyo3"
+python-source = "python"

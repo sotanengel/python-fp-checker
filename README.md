@@ -66,6 +66,24 @@ Python コードを解析し、関数型プログラミングのルールに反�
 
 ## クイックスタート
 
+### PyPI からインストール
+
+```bash
+pip install fp-checker
+```
+
+```bash
+fp-checker --help
+```
+
+```bash
+fp-checker check path/to/project
+```
+
+```bash
+python -m fp_checker --help
+```
+
 ### CLI
 
 ```bash

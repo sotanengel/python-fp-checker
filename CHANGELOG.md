@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.2]
+
+- PyPI wheel に `fp-checker` CLI エントリポイントを追加
+- `python -m fp_checker` でも CLI を実行できるように変更
+- CI に CLI エントリポイント smoke test を追加
+
 ## [0.1.1]
 
 - README を English-first の導線へ更新

@@ -9,7 +9,7 @@ license.workspace = true
 workspace = true
 
 [lib]
-name = "fp_checker"
+name = "_fp_checker"
 crate-type = ["cdylib"]
 
 [dependencies]

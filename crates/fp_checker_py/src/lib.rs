@@ -57,6 +57,46 @@ fn check_path(
 }
 
 #[pyfunction]
+#[allow(clippy::too_many_arguments)]
+#[pyo3(signature = (
+    path,
+    format = None,
+    fail_on = None,
+    include = None,
+    exclude = None,
+    rule = None,
+    ignore_decorator_name = None,
+    config = None
+))]
+fn run_cli(
+    path: &str,
+    format: Option<&str>,
+    fail_on: Option<&str>,
+    include: Option<Vec<String>>,
+    exclude: Option<Vec<String>>,
+    rule: Option<Vec<String>>,
+    ignore_decorator_name: Option<String>,
+    config: Option<String>,
+) -> PyResult<(String, i32)> {
+    let path_buf = PathBuf::from(path);
+    let config = build_config(
+        &path_buf,
+        PythonPathOptions {
+            format,
+            fail_on,
+            include,
+            exclude,
+            rule,
+            ignore_decorator_name,
+            config,
+        },
+    )?;
+    let report = run_check_path(&path_buf, &config).map_err(|error| to_runtime_error(&error))?;
+    let output = render_report(&report, config.format).map_err(|error| to_runtime_error(&error))?;
+    Ok((output, i32::from(report.should_fail(config.fail_on))))
+}
+
+#[pyfunction]
 #[pyo3(signature = (
     source,
     format = "json",
@@ -100,8 +140,9 @@ fn available_rules() -> Vec<String> {
 }
 
 #[pymodule]
-fn fp_checker(_py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
+fn _fp_checker(_py: Python<'_>, module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_function(wrap_pyfunction!(check_path, module)?)?;
+    module.add_function(wrap_pyfunction!(run_cli, module)?)?;
     module.add_function(wrap_pyfunction!(check_code, module)?)?;
     module.add_function(wrap_pyfunction!(available_rules, module)?)?;
     Ok(())

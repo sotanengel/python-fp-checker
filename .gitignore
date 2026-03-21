@@ -6,3 +6,6 @@
 /dist
 __pycache__/
 *.pyc
+/python/fp_checker/*.so
+/python/fp_checker/*.dylib
+/python/fp_checker/*.dylib.dSYM/
