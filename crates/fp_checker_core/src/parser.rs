@@ -1,8 +1,8 @@
 use crate::model::{
     AssignKind, ConstantKind, ControlFlowKind, Diagnostic, ExceptHandler, Expression,
-    ExpressionKind, FunctionDef, GlobalBinding, IgnoreDirective, KeywordArg, Module, Parameter,
-    ParameterKind, RuleId, Severity, SourceLocation, SourceSpan, Statement, StatementKind,
-    WithItem,
+    ExpressionKind, FixHint, FixKind, FunctionDef, GlobalBinding, IgnoreDirective, KeywordArg,
+    Module, Parameter, ParameterKind, RuleId, Severity, SourceLocation, SourceSpan, Statement,
+    StatementKind, WithItem,
 };
 use rustpython_parser::ast::{self, Constant, Ranged};
 use rustpython_parser::text_size::{TextRange, TextSize};
@@ -61,6 +61,12 @@ impl ParserAdapter for RustPythonParser {
                         None,
                         span,
                         Some("構文エラーを解消してから再実行してください。".to_owned()),
+                        Some(FixHint {
+                            kind: FixKind::ManualReview,
+                            summary: "構文エラーを修正してください。".to_owned(),
+                            suggested_action:
+                                "Python 構文が正しい状態に直してから再実行してください。".to_owned(),
+                        }),
                     )],
                 }
             }

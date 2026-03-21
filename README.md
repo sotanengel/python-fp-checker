@@ -25,7 +25,12 @@ Python コードを解析し、関数型プログラミングのルールに反�
   - ミュータブルなデフォルト引数
   - 直接的な effectful call
   - `global` / `nonlocal`
+- 追加ルール:
+  - hidden mutation
+  - loop 内副作用
+  - 例外制御フロー
 - 出力形式: text / JSON
+- AI 向けの structured `fix_hint` を JSON に含める
 - CLI / Python API / `pyproject.toml` 設定対応
 - 設定スキーマ: unknown key を reject する strict TOML
 - CI 上の Python smoke test: 3.9 / 3.10 / 3.11 / 3.12

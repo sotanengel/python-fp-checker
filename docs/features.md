@@ -8,7 +8,9 @@
 - `@fp_ignore` による関数単位の除外
 - CLI と Python API の両提供
 - text / JSON 出力
+- Diagnostic ごとの structured `fix_hint`
 - `pyproject.toml` または `.fp-checker.toml` による設定
+- 追加ルールを登録しやすい registry ベースのルールエンジン
 
 ## コア構成
 

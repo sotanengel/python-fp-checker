@@ -32,6 +32,18 @@
 
 `global` / `nonlocal` の使用を検出します。
 
+## `hidden_mutation`
+
+ローカル変数や引数に対する `.append()`, `.update()`, `.sort()` などの破壊的更新を検出します。
+
+## `loop_side_effect`
+
+ループ内での `print`, `open`, `requests.*`, `.append()`, 外部状態代入などの副作用を検出します。
+
+## `exception_control_flow`
+
+`raise` と `try/except` を組み合わせた例外ベースの制御フローを検出します。
+
 ## `parse_error`
 
 構文エラーを Diagnostic として返します。プロセスはクラッシュしません。

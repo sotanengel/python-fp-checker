@@ -10,8 +10,8 @@ pub use config::{
     discover_config, load_config_from_path, CheckerConfig, ConfigError, OutputFormat,
 };
 pub use model::{
-    Diagnostic, FunctionDef, IgnoreDirective, Module, Parameter, ParameterKind, RuleId, Severity,
-    SourceLocation, SourceSpan,
+    Diagnostic, FixHint, FixKind, FunctionDef, IgnoreDirective, Module, Parameter, ParameterKind,
+    RuleId, Severity, SourceLocation, SourceSpan,
 };
 pub use parser::{ParseOutcome, ParserAdapter, RustPythonParser};
 pub use report::{render_report, FileReport, Report, Summary};

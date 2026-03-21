@@ -1,7 +1,7 @@
 use crate::config::CheckerConfig;
 use crate::model::{
-    Diagnostic, Expression, ExpressionKind, FunctionDef, Module, RuleId, Severity, Statement,
-    StatementKind,
+    Diagnostic, Expression, ExpressionKind, FixHint, FixKind, FunctionDef, Module, RuleId,
+    Severity, Statement, StatementKind,
 };
 use std::collections::BTreeSet;
 
@@ -10,24 +10,15 @@ pub trait Rule {
     fn check(&self, module: &Module, function: &FunctionDef) -> Vec<Diagnostic>;
 }
 
+pub type RuleFactory = fn() -> Box<dyn Rule>;
+
 pub fn run_rules(
     module: &Module,
     function: &FunctionDef,
     config: &CheckerConfig,
 ) -> Vec<Diagnostic> {
-    let rules: Vec<Box<dyn Rule>> = vec![
-        Box::new(MutableGlobalStateRule),
-        Box::new(AssignmentOveruseRule),
-        Box::new(DirectIoRule),
-        Box::new(NonDeterministicUseRule),
-        Box::new(ExternalStateSideEffectRule),
-        Box::new(MutableDefaultArgumentRule),
-        Box::new(DirectEffectfulCallRule),
-        Box::new(GlobalNonlocalUsageRule),
-    ];
-
     let mut diagnostics = Vec::new();
-    for rule in rules {
+    for rule in registered_rule_factories().iter().map(|factory| factory()) {
         if config.is_rule_enabled(rule.id()) {
             diagnostics.extend(rule.check(module, function));
         }
@@ -35,14 +26,48 @@ pub fn run_rules(
     diagnostics
 }
 
+#[derive(Default)]
 struct MutableGlobalStateRule;
+#[derive(Default)]
 struct AssignmentOveruseRule;
+#[derive(Default)]
 struct DirectIoRule;
+#[derive(Default)]
 struct NonDeterministicUseRule;
+#[derive(Default)]
 struct ExternalStateSideEffectRule;
+#[derive(Default)]
 struct MutableDefaultArgumentRule;
+#[derive(Default)]
 struct DirectEffectfulCallRule;
+#[derive(Default)]
 struct GlobalNonlocalUsageRule;
+#[derive(Default)]
+struct HiddenMutationRule;
+#[derive(Default)]
+struct LoopSideEffectRule;
+#[derive(Default)]
+struct ExceptionControlFlowRule;
+
+fn registered_rule_factories() -> &'static [RuleFactory] {
+    &[
+        make_rule::<MutableGlobalStateRule>,
+        make_rule::<AssignmentOveruseRule>,
+        make_rule::<DirectIoRule>,
+        make_rule::<NonDeterministicUseRule>,
+        make_rule::<ExternalStateSideEffectRule>,
+        make_rule::<MutableDefaultArgumentRule>,
+        make_rule::<DirectEffectfulCallRule>,
+        make_rule::<GlobalNonlocalUsageRule>,
+        make_rule::<HiddenMutationRule>,
+        make_rule::<LoopSideEffectRule>,
+        make_rule::<ExceptionControlFlowRule>,
+    ]
+}
+
+fn make_rule<T: Rule + Default + 'static>() -> Box<dyn Rule> {
+    Box::new(T::default())
+}
 
 impl Rule for MutableGlobalStateRule {
     fn id(&self) -> RuleId {
@@ -333,6 +358,129 @@ impl Rule for GlobalNonlocalUsageRule {
     }
 }
 
+impl Rule for HiddenMutationRule {
+    fn id(&self) -> RuleId {
+        RuleId::HiddenMutation
+    }
+
+    fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+        let parameter_names = function
+            .parameters
+            .iter()
+            .map(|parameter| parameter.name.clone())
+            .collect::<BTreeSet<_>>();
+        let local_bindings = function
+            .local_bindings
+            .iter()
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let mut diagnostics = Vec::new();
+        let mut seen = BTreeSet::new();
+
+        walk_function(function, &mut |_, expression| {
+            let Some(expression) = expression else {
+                return;
+            };
+            let ExpressionKind::Call {
+                function: callee, ..
+            } = &expression.kind
+            else {
+                return;
+            };
+            let Some(path) = callee.path() else {
+                return;
+            };
+            let Some(base_name) = callee.base_name() else {
+                return;
+            };
+
+            if is_in_place_mutation_call(&path)
+                && (parameter_names.contains(&base_name) || local_bindings.contains(&base_name))
+                && seen.insert((
+                    expression.location.start.line,
+                    expression.location.start.column,
+                    path.clone(),
+                ))
+            {
+                diagnostics.push(build_diagnostic(
+                    RuleId::HiddenMutation,
+                    function,
+                    expression.location.clone(),
+                    format!(
+                        "ローカル状態 `{base_name}` を破壊的に更新する呼び出し `{path}` を検出しました。"
+                    ),
+                    Some(
+                        "新しいコレクションを返す形へ変換し、破壊的変更を避けてください。"
+                            .to_owned(),
+                    ),
+                ));
+            }
+        });
+
+        diagnostics
+    }
+}
+
+impl Rule for LoopSideEffectRule {
+    fn id(&self) -> RuleId {
+        RuleId::LoopSideEffect
+    }
+
+    fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        let mut seen = BTreeSet::new();
+        collect_loop_side_effects(&function.body, false, function, &mut diagnostics, &mut seen);
+        diagnostics
+    }
+}
+
+impl Rule for ExceptionControlFlowRule {
+    fn id(&self) -> RuleId {
+        RuleId::ExceptionControlFlow
+    }
+
+    fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+        let mut raise_count = 0usize;
+        let mut handler_count = 0usize;
+        let mut first_location = None;
+
+        walk_function(function, &mut |statement, _expression| {
+            let Some(statement) = statement else {
+                return;
+            };
+            match &statement.kind {
+                StatementKind::Raise { .. } => {
+                    raise_count += 1;
+                    if first_location.is_none() {
+                        first_location = Some(statement.location.clone());
+                    }
+                }
+                StatementKind::Try { handlers, .. } if !handlers.is_empty() => {
+                    handler_count += handlers.len();
+                    if first_location.is_none() {
+                        first_location = Some(statement.location.clone());
+                    }
+                }
+                _ => {}
+            }
+        });
+
+        if raise_count + handler_count >= 2 {
+            vec![build_diagnostic(
+                RuleId::ExceptionControlFlow,
+                function,
+                first_location.unwrap_or_else(|| function.location.clone()),
+                format!(
+                    "例外を制御フローとして利用しています (raise={raise_count}, except={handler_count})。"
+                ),
+                Some("結果型や明示的な分岐で失敗を表現してください。".to_owned()),
+            )]
+        } else {
+            Vec::new()
+        }
+    }
+}
+
 fn build_diagnostic(
     rule_id: RuleId,
     function: &FunctionDef,
@@ -340,6 +488,7 @@ fn build_diagnostic(
     message: impl Into<String>,
     hint: Option<String>,
 ) -> Diagnostic {
+    let fix_hint = build_fix_hint(rule_id, hint.as_deref());
     Diagnostic::new(
         rule_id,
         Severity::Warning,
@@ -347,7 +496,57 @@ fn build_diagnostic(
         Some(function.qualified_name.clone()),
         location,
         hint,
+        fix_hint,
     )
+}
+
+fn build_fix_hint(rule_id: RuleId, hint: Option<&str>) -> Option<FixHint> {
+    let suggested_action = hint?.to_owned();
+    let (kind, summary) = match rule_id {
+        RuleId::ParseError => (FixKind::ManualReview, "構文エラーを解消してください。"),
+        RuleId::MutableGlobalState | RuleId::ExternalStateSideEffect => (
+            FixKind::ReturnNewValue,
+            "状態更新を戻り値ベースへ変換してください。",
+        ),
+        RuleId::DirectIo | RuleId::DirectEffectfulCall => (
+            FixKind::ExtractEffectBoundary,
+            "副作用を関数の境界へ分離してください。",
+        ),
+        RuleId::NonDeterministicUse => (
+            FixKind::InjectDependency,
+            "非決定的な値は外から注入してください。",
+        ),
+        RuleId::MutableDefaultArgument => (
+            FixKind::ReplaceMutableDefault,
+            "ミュータブルなデフォルト値を置き換えてください。",
+        ),
+        RuleId::GlobalNonlocalUsage => (
+            FixKind::ReturnNewValue,
+            "暗黙的な共有状態を明示的な受け渡しへ変換してください。",
+        ),
+        RuleId::HiddenMutation => (
+            FixKind::AvoidInPlaceMutation,
+            "破壊的変更を避けて新しい値を返してください。",
+        ),
+        RuleId::LoopSideEffect => (
+            FixKind::EliminateLoopEffect,
+            "ループ内副作用をループ外へ移動してください。",
+        ),
+        RuleId::ExceptionControlFlow => (
+            FixKind::ReplaceExceptionFlow,
+            "例外ベースの分岐を明示的な条件分岐へ置き換えてください。",
+        ),
+        RuleId::AssignmentOveruse => (
+            FixKind::ReturnNewValue,
+            "中間状態を減らし、小さな純関数へ分割してください。",
+        ),
+    };
+
+    Some(FixHint {
+        kind,
+        summary: summary.to_owned(),
+        suggested_action,
+    })
 }
 
 fn walk_function(
@@ -584,6 +783,140 @@ fn collect_declared_globals(function: &FunctionDef) -> BTreeSet<String> {
     names
 }
 
+fn collect_loop_side_effects(
+    statements: &[Statement],
+    inside_loop: bool,
+    function: &FunctionDef,
+    diagnostics: &mut Vec<Diagnostic>,
+    seen: &mut BTreeSet<(usize, usize, String)>,
+) {
+    for statement in statements {
+        match &statement.kind {
+            StatementKind::For { body, orelse, .. } | StatementKind::While { body, orelse, .. } => {
+                collect_loop_side_effects(body, true, function, diagnostics, seen);
+                collect_loop_side_effects(orelse, inside_loop, function, diagnostics, seen);
+            }
+            StatementKind::If { body, orelse, .. } => {
+                if inside_loop {
+                    collect_loop_effectful_calls_in_statement(
+                        statement,
+                        function,
+                        diagnostics,
+                        seen,
+                    );
+                }
+                collect_loop_side_effects(body, inside_loop, function, diagnostics, seen);
+                collect_loop_side_effects(orelse, inside_loop, function, diagnostics, seen);
+            }
+            StatementKind::With { body, .. } => {
+                if inside_loop {
+                    collect_loop_effectful_calls_in_statement(
+                        statement,
+                        function,
+                        diagnostics,
+                        seen,
+                    );
+                }
+                collect_loop_side_effects(body, inside_loop, function, diagnostics, seen);
+            }
+            StatementKind::Try {
+                body,
+                handlers,
+                orelse,
+                finalbody,
+            } => {
+                if inside_loop {
+                    collect_loop_effectful_calls_in_statement(
+                        statement,
+                        function,
+                        diagnostics,
+                        seen,
+                    );
+                }
+                collect_loop_side_effects(body, inside_loop, function, diagnostics, seen);
+                for handler in handlers {
+                    collect_loop_side_effects(
+                        &handler.body,
+                        inside_loop,
+                        function,
+                        diagnostics,
+                        seen,
+                    );
+                }
+                collect_loop_side_effects(orelse, inside_loop, function, diagnostics, seen);
+                collect_loop_side_effects(finalbody, inside_loop, function, diagnostics, seen);
+            }
+            StatementKind::FunctionDef(_) | StatementKind::ClassDef { .. } => {}
+            _ => {
+                if inside_loop {
+                    collect_loop_effectful_calls_in_statement(
+                        statement,
+                        function,
+                        diagnostics,
+                        seen,
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn collect_loop_effectful_calls_in_statement(
+    statement: &Statement,
+    function: &FunctionDef,
+    diagnostics: &mut Vec<Diagnostic>,
+    seen: &mut BTreeSet<(usize, usize, String)>,
+) {
+    if let StatementKind::Assign { targets, .. } = &statement.kind {
+        for target in targets {
+            if matches!(
+                target.kind,
+                ExpressionKind::Attribute { .. } | ExpressionKind::Subscript { .. }
+            ) && seen.insert((
+                target.location.start.line,
+                target.location.start.column,
+                "assign".to_owned(),
+            )) {
+                diagnostics.push(build_diagnostic(
+                    RuleId::LoopSideEffect,
+                    function,
+                    target.location.clone(),
+                    "ループ内で外部状態への代入を行っています。".to_owned(),
+                    Some(
+                        "ループの外で更新内容を集約し、最後に一度だけ反映してください。".to_owned(),
+                    ),
+                ));
+            }
+        }
+    }
+
+    walk_statement(statement, &mut |_, expression| {
+        let Some(expression) = expression else {
+            return;
+        };
+        let Some(path) = as_call(expression).filter(|path| is_loop_effect_call(path)) else {
+            return;
+        };
+
+        if seen.insert((
+            expression.location.start.line,
+            expression.location.start.column,
+            path.clone(),
+        )) {
+            diagnostics.push(build_diagnostic(
+                RuleId::LoopSideEffect,
+                function,
+                expression.location.clone(),
+                format!("ループ内で副作用呼び出し `{path}` を実行しています。"),
+                Some(
+                    "ループ本体は値の変換に集中させ、副作用は外側でまとめて処理してください。"
+                        .to_owned(),
+                ),
+            ));
+        }
+    });
+}
+
 fn as_call(expression: &Expression) -> Option<String> {
     match &expression.kind {
         ExpressionKind::Call { function, .. } => function.path(),
@@ -627,28 +960,13 @@ fn is_non_deterministic_call(path: &str) -> bool {
 }
 
 fn is_side_effect_call(path: &str) -> bool {
-    let last_segment = path.rsplit('.').next().unwrap_or(path);
-    matches!(
-        last_segment,
-        "append"
-            | "extend"
-            | "update"
-            | "add"
-            | "remove"
-            | "discard"
-            | "clear"
-            | "pop"
-            | "insert"
-            | "sort"
-            | "reverse"
-            | "write"
-            | "writelines"
-            | "send"
-            | "save"
-            | "commit"
-            | "flush"
-            | "setdefault"
-    )
+    is_in_place_mutation_call(path)
+        || path.rsplit('.').next().is_some_and(|last_segment| {
+            matches!(
+                last_segment,
+                "write" | "writelines" | "send" | "save" | "commit" | "flush"
+            )
+        })
 }
 
 fn is_direct_effectful_call(path: &str) -> bool {
@@ -656,4 +974,28 @@ fn is_direct_effectful_call(path: &str) -> bool {
         || path.starts_with("logging.")
         || path.starts_with("requests.")
         || path.starts_with("subprocess.")
+}
+
+fn is_in_place_mutation_call(path: &str) -> bool {
+    path.rsplit('.').next().is_some_and(|last_segment| {
+        matches!(
+            last_segment,
+            "append"
+                | "extend"
+                | "update"
+                | "add"
+                | "remove"
+                | "discard"
+                | "clear"
+                | "pop"
+                | "insert"
+                | "sort"
+                | "reverse"
+                | "setdefault"
+        )
+    })
+}
+
+fn is_loop_effect_call(path: &str) -> bool {
+    is_side_effect_call(path) || is_direct_io_call(path) || is_direct_effectful_call(path)
 }

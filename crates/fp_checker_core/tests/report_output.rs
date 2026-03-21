@@ -75,4 +75,13 @@ fn json_report_matches_expected_shape() {
         .and_then(|location| location.get("start"))
         .and_then(Value::as_object)
         .is_some());
+    assert!(first_diagnostic
+        .get("fix_hint")
+        .and_then(Value::as_object)
+        .is_some());
+    assert!(first_diagnostic
+        .get("fix_hint")
+        .and_then(|fix_hint| fix_hint.get("kind"))
+        .and_then(Value::as_str)
+        .is_some());
 }

@@ -89,7 +89,8 @@
         "path",
         "function",
         "location",
-        "hint"
+        "hint",
+        "fix_hint"
       ],
       "properties": {
         "rule_id": {
@@ -103,7 +104,10 @@
             "external_state_side_effect",
             "mutable_default_argument",
             "direct_effectful_call",
-            "global_nonlocal_usage"
+            "global_nonlocal_usage",
+            "hidden_mutation",
+            "loop_side_effect",
+            "exception_control_flow"
           ]
         },
         "severity": {
@@ -124,6 +128,42 @@
         },
         "hint": {
           "type": ["string", "null"]
+        },
+        "fix_hint": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/fixHint"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "fixHint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "summary", "suggested_action"],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "manual_review",
+            "extract_effect_boundary",
+            "inject_dependency",
+            "return_new_value",
+            "replace_mutable_default",
+            "avoid_in_place_mutation",
+            "eliminate_loop_effect",
+            "replace_exception_flow"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "suggested_action": {
+          "type": "string"
         }
       }
     },

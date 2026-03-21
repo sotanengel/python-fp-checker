@@ -86,3 +86,30 @@ fn global_nonlocal_rule_detects_global_and_nonlocal() {
     );
     assert_eq!(diagnostics.len(), 2);
 }
+
+#[test]
+fn hidden_mutation_rule_detects_mutating_parameter_call() {
+    let diagnostics = run_rule(
+        RuleId::HiddenMutation,
+        "def f(items):\n    items.append(1)\n    return items\n",
+    );
+    assert_eq!(diagnostics.len(), 1);
+}
+
+#[test]
+fn loop_side_effect_rule_detects_effectful_calls_inside_loop() {
+    let diagnostics = run_rule(
+        RuleId::LoopSideEffect,
+        "def f(items):\n    for item in items:\n        print(item)\n    return len(items)\n",
+    );
+    assert_eq!(diagnostics.len(), 1);
+}
+
+#[test]
+fn exception_control_flow_rule_detects_try_and_raise_usage() {
+    let diagnostics = run_rule(
+        RuleId::ExceptionControlFlow,
+        "def f(flag):\n    try:\n        if flag:\n            raise ValueError('x')\n    except ValueError:\n        return 1\n    return 0\n",
+    );
+    assert_eq!(diagnostics.len(), 1);
+}

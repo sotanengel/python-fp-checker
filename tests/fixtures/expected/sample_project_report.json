@@ -30,7 +30,12 @@
               "offset": 11
             }
           },
-          "hint": "構文エラーを解消してから再実行してください。"
+          "hint": "構文エラーを解消してから再実行してください。",
+          "fix_hint": {
+            "kind": "manual_review",
+            "summary": "構文エラーを修正してください。",
+            "suggested_action": "Python 構文が正しい状態に直してから再実行してください。"
+          }
         }
       ]
     },
@@ -58,7 +63,12 @@
               "offset": 200
             }
           },
-          "hint": "引数で値を受け取り、関数の外側で状態管理してください。"
+          "hint": "引数で値を受け取り、関数の外側で状態管理してください。",
+          "fix_hint": {
+            "kind": "return_new_value",
+            "summary": "状態更新を戻り値ベースへ変換してください。",
+            "suggested_action": "引数で値を受け取り、関数の外側で状態管理してください。"
+          }
         },
         {
           "rule_id": "mutable_global_state",
@@ -79,7 +89,12 @@
               "offset": 258
             }
           },
-          "hint": "引数で値を受け取り、関数の外側で状態管理してください。"
+          "hint": "引数で値を受け取り、関数の外側で状態管理してください。",
+          "fix_hint": {
+            "kind": "return_new_value",
+            "summary": "状態更新を戻り値ベースへ変換してください。",
+            "suggested_action": "引数で値を受け取り、関数の外側で状態管理してください。"
+          }
         },
         {
           "rule_id": "mutable_default_argument",
@@ -100,7 +115,12 @@
               "offset": 546
             }
           },
-          "hint": "`None` をデフォルトにし、関数内で新しい値を生成してください。"
+          "hint": "`None` をデフォルトにし、関数内で新しい値を生成してください。",
+          "fix_hint": {
+            "kind": "replace_mutable_default",
+            "summary": "ミュータブルなデフォルト値を置き換えてください。",
+            "suggested_action": "`None` をデフォルトにし、関数内で新しい値を生成してください。"
+          }
         }
       ]
     }

@@ -51,6 +51,26 @@ impl FromStr for Severity {
     }
 }
 
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "snake_case")]
+pub enum FixKind {
+    ManualReview,
+    ExtractEffectBoundary,
+    InjectDependency,
+    ReturnNewValue,
+    ReplaceMutableDefault,
+    AvoidInPlaceMutation,
+    EliminateLoopEffect,
+    ReplaceExceptionFlow,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct FixHint {
+    pub kind: FixKind,
+    pub summary: String,
+    pub suggested_action: String,
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[serde(rename_all = "snake_case")]
 pub enum RuleId {
@@ -63,11 +83,14 @@ pub enum RuleId {
     MutableDefaultArgument,
     DirectEffectfulCall,
     GlobalNonlocalUsage,
+    HiddenMutation,
+    LoopSideEffect,
+    ExceptionControlFlow,
 }
 
 impl RuleId {
     #[must_use]
-    pub const fn all() -> [Self; 9] {
+    pub const fn all() -> [Self; 12] {
         [
             Self::ParseError,
             Self::MutableGlobalState,
@@ -78,6 +101,9 @@ impl RuleId {
             Self::MutableDefaultArgument,
             Self::DirectEffectfulCall,
             Self::GlobalNonlocalUsage,
+            Self::HiddenMutation,
+            Self::LoopSideEffect,
+            Self::ExceptionControlFlow,
         ]
     }
 
@@ -93,6 +119,9 @@ impl RuleId {
             Self::MutableDefaultArgument => "mutable_default_argument",
             Self::DirectEffectfulCall => "direct_effectful_call",
             Self::GlobalNonlocalUsage => "global_nonlocal_usage",
+            Self::HiddenMutation => "hidden_mutation",
+            Self::LoopSideEffect => "loop_side_effect",
+            Self::ExceptionControlFlow => "exception_control_flow",
         }
     }
 }
@@ -123,6 +152,7 @@ pub struct Diagnostic {
     pub function: Option<String>,
     pub location: SourceSpan,
     pub hint: Option<String>,
+    pub fix_hint: Option<FixHint>,
 }
 
 impl Diagnostic {
@@ -133,6 +163,7 @@ impl Diagnostic {
         function: Option<String>,
         location: SourceSpan,
         hint: Option<String>,
+        fix_hint: Option<FixHint>,
     ) -> Self {
         Self {
             rule_id,
@@ -142,6 +173,7 @@ impl Diagnostic {
             function,
             location,
             hint,
+            fix_hint,
         }
     }
 }
