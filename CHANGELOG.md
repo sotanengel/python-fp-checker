@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.6]
+
+- Added concrete README examples for CLI and Python API usage, including sample outputs
+
 ## [0.1.5]
 
 - Raised the Rust MSRV to 1.94 and updated `clap` / `assert_cmd`
