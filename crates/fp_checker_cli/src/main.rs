@@ -10,6 +10,9 @@ use std::path::PathBuf;
 #[derive(Debug, Parser)]
 #[command(name = "fp-checker")]
 #[command(about = "Python コードの関数型ルール違反を検査します")]
+#[command(
+    after_help = "Examples:\n  fp-checker check src\n  fp-checker check src --format json\n  fp-checker check src --fail-on error\n  fp-checker check . --config .fp-checker.toml"
+)]
 struct Cli {
     #[command(subcommand)]
     command: Commands,
@@ -17,6 +20,9 @@ struct Cli {
 
 #[derive(Debug, Subcommand)]
 enum Commands {
+    #[command(
+        after_help = "Examples:\n  fp-checker check src\n  fp-checker check src --format json\n  fp-checker check src --rule direct_io,non_deterministic_use\n  fp-checker check . --config .fp-checker.toml --rule no_eval"
+    )]
     Check(CheckArgs),
 }
 

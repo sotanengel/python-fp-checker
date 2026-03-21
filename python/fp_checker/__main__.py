@@ -10,6 +10,14 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="fp-checker",
         description="Check Python code for functional-programming-oriented rule violations.",
+        epilog=(
+            "Examples:\n"
+            "  fp-checker check src\n"
+            "  fp-checker check src --format json\n"
+            "  fp-checker check src --fail-on error\n"
+            "  fp-checker check . --config .fp-checker.toml\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -17,6 +25,14 @@ def build_parser() -> argparse.ArgumentParser:
         "check",
         help="Check a file or directory.",
         description="Check a Python file or directory and print the report.",
+        epilog=(
+            "Examples:\n"
+            "  fp-checker check src\n"
+            "  fp-checker check src --format json\n"
+            "  fp-checker check src --rule direct_io,non_deterministic_use\n"
+            "  fp-checker check . --config .fp-checker.toml --rule no_eval\n"
+        ),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     check.add_argument("path")
     check.add_argument("--format", choices=["text", "json", "sarif"])

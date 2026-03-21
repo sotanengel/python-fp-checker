@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [0.1.3]
+
+- CLI help に examples を追加し、最初の実行コマンドが分かるように改善
+
 ## [0.1.2]
 
 - PyPI wheel に `fp-checker` CLI エントリポイントを追加
