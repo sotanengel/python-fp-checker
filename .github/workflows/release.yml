@@ -44,6 +44,7 @@ jobs:
   build-wheels:
     needs: verify-version
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
@@ -55,6 +56,7 @@ jobs:
         with:
           command: build
           args: --release --manifest-path crates/fp_checker_py/Cargo.toml --out dist
+          rust-toolchain: 1.94.0
       - name: Upload wheel artifacts
         uses: actions/upload-artifact@v7
         with:
@@ -71,6 +73,7 @@ jobs:
         with:
           command: sdist
           args: --manifest-path crates/fp_checker_py/Cargo.toml --out dist
+          rust-toolchain: 1.94.0
       - name: Upload source artifacts
         uses: actions/upload-artifact@v7
         with:

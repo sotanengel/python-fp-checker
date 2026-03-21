@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [0.1.7]
+
+- Added concrete README examples for CLI and Python API usage, including sample outputs
+- Updated the release workflow so PyPI publishing can proceed from the Linux wheel and sdist even if macOS or Windows wheel builds fail
+
+## [0.1.6]
+
+- Added concrete README examples for CLI and Python API usage, including sample outputs
+
 ## [0.1.5]
 
 - Raised the Rust MSRV to 1.94 and updated `clap` / `assert_cmd`
