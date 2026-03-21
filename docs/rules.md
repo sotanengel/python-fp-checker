@@ -38,11 +38,23 @@
 
 ## `loop_side_effect`
 
-ループ内での `print`, `open`, `requests.*`, `.append()`, 外部状態代入などの副作用を検出します。
+ループ内での `print`, `open`, `requests.*`, `.append()`, 外部状態代入などの副作用を検出します。副作用の種類とネスト深度に応じて重み付けし、重いケースは `error` まで引き上げます。
 
 ## `exception_control_flow`
 
 `raise` と `try/except` を組み合わせた例外ベースの制御フローを検出します。
+
+## `class_method_side_effect`
+
+クラスメソッド内での `self.*` / `cls.*` への代入や、インスタンス状態を変化させる呼び出しを検出します。
+
+## `referential_transparency_break`
+
+`eval`, `exec`, `os.getenv`, `os.environ`, `sys.argv` など、入力引数以外の暗黙依存や動的評価によって参照透過性を壊すパターンを検出します。
+
+## `deprecated_api_use`
+
+`logging.warn`, `locale.getdefaultlocale`, `datetime.datetime.utcnow` など、既知の非推奨 API 呼び出しを検出します。
 
 ## `parse_error`
 

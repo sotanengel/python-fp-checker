@@ -79,6 +79,7 @@ struct ModuleBuilder<'a> {
     line_index: &'a LineIndex,
     ignore_decorator_name: &'a str,
     scope: Vec<String>,
+    class_scope: Vec<String>,
     functions: Vec<FunctionDef>,
 }
 
@@ -99,6 +100,7 @@ impl<'a> ModuleBuilder<'a> {
             line_index,
             ignore_decorator_name,
             scope: Vec::new(),
+            class_scope: Vec::new(),
             functions: Vec::new(),
         }
     }
@@ -142,7 +144,9 @@ impl<'a> ModuleBuilder<'a> {
             ast::Stmt::ClassDef(node) => {
                 let name = node.name.to_string();
                 self.scope.push(name.clone());
+                self.class_scope.push(name.clone());
                 let body = self.convert_block(node.body);
+                let _ = self.class_scope.pop();
                 let _ = self.scope.pop();
                 StatementKind::ClassDef {
                     name,
@@ -332,6 +336,11 @@ impl<'a> ModuleBuilder<'a> {
         let mut function = FunctionDef {
             name: parts.name,
             qualified_name,
+            class_name: self
+                .class_scope
+                .last()
+                .cloned()
+                .filter(|class_name| self.scope.last() == Some(class_name)),
             is_async: parts.is_async,
             parameters: self.convert_arguments(parts.arguments),
             returns: parts.returns,

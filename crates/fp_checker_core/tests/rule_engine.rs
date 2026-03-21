@@ -113,3 +113,41 @@ fn exception_control_flow_rule_detects_try_and_raise_usage() {
     );
     assert_eq!(diagnostics.len(), 1);
 }
+
+#[test]
+fn class_method_side_effect_rule_detects_self_mutation() {
+    let diagnostics = run_rule(
+        &RuleId::ClassMethodSideEffect,
+        "class Service:\n    def set_value(self, value):\n        self.value = value\n        return value\n",
+    );
+    assert_eq!(diagnostics.len(), 1);
+}
+
+#[test]
+fn referential_transparency_break_rule_detects_ambient_dependencies() {
+    let diagnostics = run_rule(
+        &RuleId::ReferentialTransparencyBreak,
+        "import os\nimport sys\n\ndef f(expr):\n    value = eval(expr)\n    return value, os.environ['TOKEN'], sys.argv[0]\n",
+    );
+    assert_eq!(diagnostics.len(), 3);
+}
+
+#[test]
+fn deprecated_api_use_rule_detects_known_calls() {
+    let diagnostics = run_rule(
+        &RuleId::DeprecatedApiUse,
+        "import datetime\nimport locale\nimport logging\n\ndef f():\n    logging.warn('x')\n    now = datetime.datetime.utcnow()\n    return now, locale.getdefaultlocale()\n",
+    );
+    assert_eq!(diagnostics.len(), 3);
+}
+
+#[test]
+fn loop_side_effect_rule_escalates_nested_effects() {
+    let diagnostics = run_rule(
+        &RuleId::LoopSideEffect,
+        "def f(items):\n    for group in items:\n        for item in group:\n            print(item)\n    return len(items)\n",
+    );
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(diagnostics[0].severity.to_string(), "error");
+    assert!(diagnostics[0].message.contains("weight=3"));
+}

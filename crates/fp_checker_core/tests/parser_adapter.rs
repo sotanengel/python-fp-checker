@@ -18,6 +18,10 @@ class Service:
     assert_eq!(parsed.module.functions.len(), 2);
     assert_eq!(parsed.module.functions[0].qualified_name, "top");
     assert_eq!(parsed.module.functions[1].qualified_name, "Service.method");
+    assert_eq!(
+        parsed.module.functions[1].class_name.as_deref(),
+        Some("Service")
+    );
     assert!(parsed.module.functions[0].ignore.is_none());
     assert!(parsed.module.functions[1].ignore.is_some());
     assert_eq!(parsed.module.functions[0].parameters.len(), 2);

@@ -86,12 +86,15 @@ pub enum RuleId {
     HiddenMutation,
     LoopSideEffect,
     ExceptionControlFlow,
+    ClassMethodSideEffect,
+    ReferentialTransparencyBreak,
+    DeprecatedApiUse,
     Custom(String),
 }
 
 impl RuleId {
     #[must_use]
-    pub const fn all() -> [Self; 12] {
+    pub const fn all() -> [Self; 15] {
         [
             Self::ParseError,
             Self::MutableGlobalState,
@@ -105,6 +108,9 @@ impl RuleId {
             Self::HiddenMutation,
             Self::LoopSideEffect,
             Self::ExceptionControlFlow,
+            Self::ClassMethodSideEffect,
+            Self::ReferentialTransparencyBreak,
+            Self::DeprecatedApiUse,
         ]
     }
 
@@ -123,6 +129,9 @@ impl RuleId {
             Self::HiddenMutation => "hidden_mutation",
             Self::LoopSideEffect => "loop_side_effect",
             Self::ExceptionControlFlow => "exception_control_flow",
+            Self::ClassMethodSideEffect => "class_method_side_effect",
+            Self::ReferentialTransparencyBreak => "referential_transparency_break",
+            Self::DeprecatedApiUse => "deprecated_api_use",
             Self::Custom(id) => id.as_str(),
         }
     }
@@ -243,6 +252,7 @@ pub struct GlobalBinding {
 pub struct FunctionDef {
     pub name: String,
     pub qualified_name: String,
+    pub class_name: Option<String>,
     pub is_async: bool,
     pub parameters: Vec<Parameter>,
     pub returns: Option<Expression>,

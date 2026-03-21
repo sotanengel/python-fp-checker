@@ -49,6 +49,12 @@ struct HiddenMutationRule;
 struct LoopSideEffectRule;
 #[derive(Default)]
 struct ExceptionControlFlowRule;
+#[derive(Default)]
+struct ClassMethodSideEffectRule;
+#[derive(Default)]
+struct ReferentialTransparencyBreakRule;
+#[derive(Default)]
+struct DeprecatedApiUseRule;
 
 fn registered_rule_factories() -> &'static [RuleFactory] {
     &[
@@ -63,6 +69,9 @@ fn registered_rule_factories() -> &'static [RuleFactory] {
         make_rule::<HiddenMutationRule>,
         make_rule::<LoopSideEffectRule>,
         make_rule::<ExceptionControlFlowRule>,
+        make_rule::<ClassMethodSideEffectRule>,
+        make_rule::<ReferentialTransparencyBreakRule>,
+        make_rule::<DeprecatedApiUseRule>,
     ]
 }
 
@@ -430,7 +439,7 @@ impl Rule for LoopSideEffectRule {
     fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
         let mut diagnostics = Vec::new();
         let mut seen = BTreeSet::new();
-        collect_loop_side_effects(&function.body, false, function, &mut diagnostics, &mut seen);
+        collect_loop_side_effects(&function.body, 0, function, &mut diagnostics, &mut seen);
         diagnostics
     }
 }
@@ -482,6 +491,178 @@ impl Rule for ExceptionControlFlowRule {
     }
 }
 
+impl Rule for ClassMethodSideEffectRule {
+    fn id(&self) -> RuleId {
+        RuleId::ClassMethodSideEffect
+    }
+
+    fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+        let Some(class_name) = function.class_name.as_deref() else {
+            return Vec::new();
+        };
+
+        let mut diagnostics = Vec::new();
+        let mut seen = BTreeSet::new();
+
+        walk_function(function, &mut |statement, expression| {
+            if let Some(statement) = statement {
+                if let StatementKind::Assign { targets, .. } = &statement.kind {
+                    for target in targets {
+                        let Some(target_path) = class_state_target_path(target) else {
+                            continue;
+                        };
+                        if seen.insert((
+                            target.location.start.line,
+                            target.location.start.column,
+                            target_path.clone(),
+                        )) {
+                            diagnostics.push(build_diagnostic(
+                                RuleId::ClassMethodSideEffect,
+                                function,
+                                target.location.clone(),
+                                format!(
+                                    "クラス `{class_name}` のメソッド内でインスタンス状態 `{target_path}` を更新しています。"
+                                ),
+                                Some(
+                                    "オブジェクト内部を直接変更せず、新しい状態を返して外側で反映してください。"
+                                        .to_owned(),
+                                ),
+                            ));
+                        }
+                    }
+                }
+            }
+
+            let Some(expression) = expression else {
+                return;
+            };
+            let Some(path) = as_call(expression).filter(|path| is_class_state_mutation_call(path))
+            else {
+                return;
+            };
+
+            if seen.insert((
+                expression.location.start.line,
+                expression.location.start.column,
+                path.clone(),
+            )) {
+                diagnostics.push(build_diagnostic(
+                    RuleId::ClassMethodSideEffect,
+                    function,
+                    expression.location.clone(),
+                    format!(
+                        "クラス `{class_name}` のメソッド内でオブジェクト状態を変化させる呼び出し `{path}` を検出しました。"
+                    ),
+                    Some(
+                        "状態更新をメソッド内部へ閉じ込めず、新しい値を組み立てて返してください。"
+                            .to_owned(),
+                    ),
+                ));
+            }
+        });
+
+        diagnostics
+    }
+}
+
+impl Rule for ReferentialTransparencyBreakRule {
+    fn id(&self) -> RuleId {
+        RuleId::ReferentialTransparencyBreak
+    }
+
+    fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        let mut seen = BTreeSet::new();
+
+        walk_function(function, &mut |_, expression| {
+            let Some(expression) = expression else {
+                return;
+            };
+
+            if let Some(call) = as_call(expression) {
+                if let Some(hint) = referential_transparency_call_hint(&call) {
+                    if seen.insert((
+                        expression.location.start.line,
+                        expression.location.start.column,
+                        call.clone(),
+                    )) {
+                        diagnostics.push(build_diagnostic(
+                            RuleId::ReferentialTransparencyBreak,
+                            function,
+                            expression.location.clone(),
+                            format!(
+                                "参照透過性を壊す暗黙依存または動的評価 `{call}` を検出しました。"
+                            ),
+                            Some(hint.to_owned()),
+                        ));
+                    }
+                    return;
+                }
+            }
+
+            if let Some(reference) = referential_transparency_reference_path(expression) {
+                if seen.insert((
+                    expression.location.start.line,
+                    expression.location.start.column,
+                    reference.clone(),
+                )) {
+                    diagnostics.push(build_diagnostic(
+                        RuleId::ReferentialTransparencyBreak,
+                        function,
+                        expression.location.clone(),
+                        format!("参照透過性を壊す暗黙参照 `{reference}` を検出しました。"),
+                        Some(
+                            "環境やプロセス状態への依存は呼び出し側で解決し、必要な値だけを引数で受け取ってください。"
+                                .to_owned(),
+                        ),
+                    ));
+                }
+            }
+        });
+
+        diagnostics
+    }
+}
+
+impl Rule for DeprecatedApiUseRule {
+    fn id(&self) -> RuleId {
+        RuleId::DeprecatedApiUse
+    }
+
+    fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+        let mut diagnostics = Vec::new();
+        let mut seen = BTreeSet::new();
+
+        walk_function(function, &mut |_, expression| {
+            let Some(expression) = expression else {
+                return;
+            };
+            let Some(call) = as_call(expression) else {
+                return;
+            };
+            let Some(replacement) = deprecated_api_replacement(&call) else {
+                return;
+            };
+
+            if seen.insert((
+                expression.location.start.line,
+                expression.location.start.column,
+                call.clone(),
+            )) {
+                diagnostics.push(build_diagnostic(
+                    RuleId::DeprecatedApiUse,
+                    function,
+                    expression.location.clone(),
+                    format!("非推奨 API `{call}` を検出しました。"),
+                    Some(replacement.to_owned()),
+                ));
+            }
+        });
+
+        diagnostics
+    }
+}
+
 fn build_diagnostic(
     rule_id: RuleId,
     function: &FunctionDef,
@@ -490,9 +671,29 @@ fn build_diagnostic(
     hint: Option<String>,
 ) -> Diagnostic {
     let fix_hint = build_fix_hint(&rule_id, hint.as_deref());
-    Diagnostic::new(
+    build_diagnostic_with_severity(
         rule_id,
         Severity::Warning,
+        function,
+        location,
+        message,
+        hint,
+        fix_hint,
+    )
+}
+
+fn build_diagnostic_with_severity(
+    rule_id: RuleId,
+    severity: Severity,
+    function: &FunctionDef,
+    location: crate::model::SourceSpan,
+    message: impl Into<String>,
+    hint: Option<String>,
+    fix_hint: Option<FixHint>,
+) -> Diagnostic {
+    Diagnostic::new(
+        rule_id,
+        severity,
         message,
         Some(function.qualified_name.clone()),
         location,
@@ -536,6 +737,18 @@ fn build_fix_hint(rule_id: &RuleId, hint: Option<&str>) -> Option<FixHint> {
         RuleId::ExceptionControlFlow => (
             FixKind::ReplaceExceptionFlow,
             "例外ベースの分岐を明示的な条件分岐へ置き換えてください。",
+        ),
+        RuleId::ClassMethodSideEffect => (
+            FixKind::ReturnNewValue,
+            "オブジェクト内部状態の直接変更を避けてください。",
+        ),
+        RuleId::ReferentialTransparencyBreak => (
+            FixKind::InjectDependency,
+            "暗黙依存を引数または明示的な依存へ変換してください。",
+        ),
+        RuleId::DeprecatedApiUse => (
+            FixKind::ManualReview,
+            "非推奨 API を推奨 API へ置き換えてください。",
         ),
         RuleId::AssignmentOveruse => (
             FixKind::ReturnNewValue,
@@ -942,7 +1155,7 @@ fn collect_declared_globals(function: &FunctionDef) -> BTreeSet<String> {
 
 fn collect_loop_side_effects(
     statements: &[Statement],
-    inside_loop: bool,
+    loop_depth: usize,
     function: &FunctionDef,
     diagnostics: &mut Vec<Diagnostic>,
     seen: &mut BTreeSet<(usize, usize, String)>,
@@ -950,31 +1163,33 @@ fn collect_loop_side_effects(
     for statement in statements {
         match &statement.kind {
             StatementKind::For { body, orelse, .. } | StatementKind::While { body, orelse, .. } => {
-                collect_loop_side_effects(body, true, function, diagnostics, seen);
-                collect_loop_side_effects(orelse, inside_loop, function, diagnostics, seen);
+                collect_loop_side_effects(body, loop_depth + 1, function, diagnostics, seen);
+                collect_loop_side_effects(orelse, loop_depth, function, diagnostics, seen);
             }
             StatementKind::If { body, orelse, .. } => {
-                if inside_loop {
+                if loop_depth > 0 {
                     collect_loop_effectful_calls_in_statement(
                         statement,
+                        loop_depth,
                         function,
                         diagnostics,
                         seen,
                     );
                 }
-                collect_loop_side_effects(body, inside_loop, function, diagnostics, seen);
-                collect_loop_side_effects(orelse, inside_loop, function, diagnostics, seen);
+                collect_loop_side_effects(body, loop_depth, function, diagnostics, seen);
+                collect_loop_side_effects(orelse, loop_depth, function, diagnostics, seen);
             }
             StatementKind::With { body, .. } => {
-                if inside_loop {
+                if loop_depth > 0 {
                     collect_loop_effectful_calls_in_statement(
                         statement,
+                        loop_depth,
                         function,
                         diagnostics,
                         seen,
                     );
                 }
-                collect_loop_side_effects(body, inside_loop, function, diagnostics, seen);
+                collect_loop_side_effects(body, loop_depth, function, diagnostics, seen);
             }
             StatementKind::Try {
                 body,
@@ -982,32 +1197,34 @@ fn collect_loop_side_effects(
                 orelse,
                 finalbody,
             } => {
-                if inside_loop {
+                if loop_depth > 0 {
                     collect_loop_effectful_calls_in_statement(
                         statement,
+                        loop_depth,
                         function,
                         diagnostics,
                         seen,
                     );
                 }
-                collect_loop_side_effects(body, inside_loop, function, diagnostics, seen);
+                collect_loop_side_effects(body, loop_depth, function, diagnostics, seen);
                 for handler in handlers {
                     collect_loop_side_effects(
                         &handler.body,
-                        inside_loop,
+                        loop_depth,
                         function,
                         diagnostics,
                         seen,
                     );
                 }
-                collect_loop_side_effects(orelse, inside_loop, function, diagnostics, seen);
-                collect_loop_side_effects(finalbody, inside_loop, function, diagnostics, seen);
+                collect_loop_side_effects(orelse, loop_depth, function, diagnostics, seen);
+                collect_loop_side_effects(finalbody, loop_depth, function, diagnostics, seen);
             }
             StatementKind::FunctionDef(_) | StatementKind::ClassDef { .. } => {}
             _ => {
-                if inside_loop {
+                if loop_depth > 0 {
                     collect_loop_effectful_calls_in_statement(
                         statement,
+                        loop_depth,
                         function,
                         diagnostics,
                         seen,
@@ -1020,6 +1237,7 @@ fn collect_loop_side_effects(
 
 fn collect_loop_effectful_calls_in_statement(
     statement: &Statement,
+    loop_depth: usize,
     function: &FunctionDef,
     diagnostics: &mut Vec<Diagnostic>,
     seen: &mut BTreeSet<(usize, usize, String)>,
@@ -1034,13 +1252,19 @@ fn collect_loop_effectful_calls_in_statement(
                 target.location.start.column,
                 "assign".to_owned(),
             )) {
-                diagnostics.push(build_diagnostic(
+                let weight = 2 + usize::from(loop_depth > 1);
+                diagnostics.push(build_diagnostic_with_severity(
                     RuleId::LoopSideEffect,
+                    severity_from_loop_weight(weight),
                     function,
                     target.location.clone(),
-                    "ループ内で外部状態への代入を行っています。".to_owned(),
+                    format!("ループ内で外部状態への代入を行っています (weight={weight})。"),
                     Some(
                         "ループの外で更新内容を集約し、最後に一度だけ反映してください。".to_owned(),
+                    ),
+                    build_fix_hint(
+                        &RuleId::LoopSideEffect,
+                        Some("ループの外で更新内容を集約し、最後に一度だけ反映してください。"),
                     ),
                 ));
             }
@@ -1060,15 +1284,15 @@ fn collect_loop_effectful_calls_in_statement(
             expression.location.start.column,
             path.clone(),
         )) {
-            diagnostics.push(build_diagnostic(
+            let weight = loop_effect_weight(&path, loop_depth);
+            diagnostics.push(build_diagnostic_with_severity(
                 RuleId::LoopSideEffect,
+                severity_from_loop_weight(weight),
                 function,
                 expression.location.clone(),
-                format!("ループ内で副作用呼び出し `{path}` を実行しています。"),
-                Some(
-                    "ループ本体は値の変換に集中させ、副作用は外側でまとめて処理してください。"
-                        .to_owned(),
-                ),
+                format!("ループ内で副作用呼び出し `{path}` を実行しています (weight={weight})。"),
+                Some(loop_effect_hint(weight).to_owned()),
+                build_fix_hint(&RuleId::LoopSideEffect, Some(loop_effect_hint(weight))),
             ));
         }
     });
@@ -1155,4 +1379,108 @@ fn is_in_place_mutation_call(path: &str) -> bool {
 
 fn is_loop_effect_call(path: &str) -> bool {
     is_side_effect_call(path) || is_direct_io_call(path) || is_direct_effectful_call(path)
+}
+
+fn class_state_target_path(target: &Expression) -> Option<String> {
+    match &target.kind {
+        ExpressionKind::Attribute { .. } | ExpressionKind::Subscript { .. } => target
+            .base_name()
+            .filter(|base_name| matches!(base_name.as_str(), "self" | "cls"))
+            .and_then(|_| target.path().or_else(|| target.base_name())),
+        _ => None,
+    }
+}
+
+fn is_class_state_mutation_call(path: &str) -> bool {
+    path.split('.')
+        .next()
+        .is_some_and(|base_name| matches!(base_name, "self" | "cls"))
+        && (is_in_place_mutation_call(path) || is_side_effect_call(path))
+}
+
+fn referential_transparency_call_hint(path: &str) -> Option<&'static str> {
+    match path {
+        "eval" | "exec" | "compile" => {
+            Some("動的実行を避け、明示的な分岐または安全な parser を利用してください。")
+        }
+        "globals" | "locals" | "vars" => {
+            Some("暗黙の名前空間に依存せず、必要な値を引数として受け取ってください。")
+        }
+        "os.getenv" | "os.getenvb" | "os.getcwd" | "pathlib.Path.cwd" | "pathlib.Path.home" => {
+            Some("環境や作業ディレクトリへの依存は呼び出し側で解決し、値を注入してください。")
+        }
+        _ => None,
+    }
+}
+
+fn referential_transparency_reference_path(expression: &Expression) -> Option<String> {
+    match &expression.kind {
+        ExpressionKind::Attribute { .. } => expression.path().filter(|path| {
+            matches!(
+                path.as_str(),
+                "os.environ" | "os.environb" | "sys.argv" | "sys.path"
+            )
+        }),
+        ExpressionKind::Subscript { value, .. } => value.path().filter(|path| {
+            matches!(
+                path.as_str(),
+                "os.environ" | "os.environb" | "sys.argv" | "sys.path"
+            )
+        }),
+        _ => None,
+    }
+}
+
+fn deprecated_api_replacement(path: &str) -> Option<&'static str> {
+    match path {
+        "logging.warn" => Some("`logging.warning` を使用してください。"),
+        "locale.getdefaultlocale" => {
+            Some("必要な locale 情報は明示的に設定し、個別の locale API を利用してください。")
+        }
+        "datetime.datetime.utcnow" => {
+            Some("`datetime.datetime.now(datetime.UTC)` を使用してください。")
+        }
+        "datetime.datetime.utcfromtimestamp" => {
+            Some("`datetime.datetime.fromtimestamp(ts, datetime.UTC)` を使用してください。")
+        }
+        "threading.currentThread" => Some("`threading.current_thread()` を使用してください。"),
+        "threading.activeCount" => Some("`threading.active_count()` を使用してください。"),
+        "imp.load_module" | "imp.find_module" | "imp.find_loader" | "imp.reload"
+        | "imp.new_module" => Some("`importlib` ベースの API へ置き換えてください。"),
+        "cgi.escape" => Some("`html.escape` を使用してください。"),
+        _ => None,
+    }
+}
+
+fn loop_effect_weight(path: &str, loop_depth: usize) -> usize {
+    let mut weight = if path.starts_with("requests.") || path.starts_with("subprocess.") {
+        3
+    } else if is_direct_io_call(path) || is_side_effect_call(path) || is_direct_effectful_call(path)
+    {
+        2
+    } else {
+        1
+    };
+
+    if loop_depth > 1 {
+        weight += 1;
+    }
+
+    weight
+}
+
+fn severity_from_loop_weight(weight: usize) -> Severity {
+    if weight >= 3 {
+        Severity::Error
+    } else {
+        Severity::Warning
+    }
+}
+
+fn loop_effect_hint(weight: usize) -> &'static str {
+    if weight >= 3 {
+        "高コストまたは多重ループ内の副作用はバッチ化し、ループ外へ移してください。"
+    } else {
+        "ループ本体は値の変換に集中させ、副作用は外側でまとめて処理してください。"
+    }
 }

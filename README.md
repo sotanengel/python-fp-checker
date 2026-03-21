@@ -29,6 +29,9 @@ Python コードを解析し、関数型プログラミングのルールに反�
   - hidden mutation
   - loop 内副作用
   - 例外制御フロー
+  - class method 内副作用
+  - 参照透過性を壊す暗黙依存
+  - 非推奨 API 使用
 - 出力形式: text / JSON / SARIF
 - AI 向けの structured `fix_hint` を JSON に含める
 - CLI / Python API / `pyproject.toml` 設定対応

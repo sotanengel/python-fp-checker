@@ -217,6 +217,13 @@ fn sarif_rule_description(rule_id: &RuleId) -> String {
         RuleId::HiddenMutation => "引数やローカル状態の hidden mutation を検出します。".to_owned(),
         RuleId::LoopSideEffect => "ループ内の副作用を検出します。".to_owned(),
         RuleId::ExceptionControlFlow => "例外ベースの制御フローを検出します。".to_owned(),
+        RuleId::ClassMethodSideEffect => {
+            "クラスメソッド内での状態変更や副作用を検出します。".to_owned()
+        }
+        RuleId::ReferentialTransparencyBreak => {
+            "参照透過性を壊す暗黙依存や動的評価を検出します。".to_owned()
+        }
+        RuleId::DeprecatedApiUse => "非推奨 API の使用を検出します。".to_owned(),
         RuleId::Custom(id) => format!("カスタムルール `{id}` に一致する使用箇所を検出します。"),
     }
 }
@@ -247,6 +254,13 @@ fn sarif_rule_help(rule_id: &RuleId) -> String {
         RuleId::ExceptionControlFlow => {
             "例外ではなく明示的な分岐や結果型で表現してください。".to_owned()
         }
+        RuleId::ClassMethodSideEffect => {
+            "メソッド内部で状態を直接更新せず、新しい値を返して外側で反映してください。".to_owned()
+        }
+        RuleId::ReferentialTransparencyBreak => {
+            "暗黙依存を引数または明示的な依存注入へ置き換えてください。".to_owned()
+        }
+        RuleId::DeprecatedApiUse => "推奨される代替 API へ置き換えてください。".to_owned(),
         RuleId::Custom(_) => "設定ファイルで定義した指摘内容に従って修正してください。".to_owned(),
     }
 }

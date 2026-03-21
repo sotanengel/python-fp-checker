@@ -11,6 +11,8 @@
 - SARIF 出力を追加
 - benchmark harness と pre-commit 強化を追加
 - config 駆動の custom rule 機構を追加
+- `class_method_side_effect`, `referential_transparency_break`, `deprecated_api_use` を追加
+- `loop_side_effect` に重み付けと severity 変更を追加
 
 ## [0.1.0]
 
