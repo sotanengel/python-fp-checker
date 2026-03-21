@@ -29,7 +29,6 @@ def main() -> int:
 
     command = [
         "cargo",
-        "+stable",
         "run",
         "-p",
         "fp_checker_cli",
