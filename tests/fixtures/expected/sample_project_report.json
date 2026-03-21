@@ -10,6 +10,7 @@
       "path": "tests/fixtures/sample_project/broken.py",
       "checked_functions": 0,
       "ignored_functions": 0,
+      "function_assessments": [],
       "diagnostics": [
         {
           "rule_id": "parse_error",
@@ -43,6 +44,487 @@
       "path": "tests/fixtures/sample_project/sample.py",
       "checked_functions": 7,
       "ignored_functions": 1,
+      "function_assessments": [
+        {
+          "name": "pure_add",
+          "qualified_name": "pure_add",
+          "class_name": null,
+          "location": {
+            "path": "tests/fixtures/sample_project/sample.py",
+            "start": {
+              "line": 7,
+              "column": 1,
+              "offset": 40
+            },
+            "end": {
+              "line": 8,
+              "column": 17,
+              "offset": 76
+            }
+          },
+          "external_purity": {
+            "primary": "pure",
+            "severity": "info",
+            "categories": [
+              "pure"
+            ],
+            "reasons": []
+          },
+          "implementation_style": {
+            "primary": "no_reassignment",
+            "severity": "info",
+            "categories": [
+              "no_reassignment"
+            ],
+            "metrics": {
+              "reassignment_count": 0,
+              "cumulative_reassignment_count": 0,
+              "mutation_count": 0,
+              "loop_count": 0,
+              "branch_count": 0,
+              "max_nesting_depth": 0,
+              "intermediate_variable_count": 0,
+              "imperative_score": 0
+            }
+          }
+        },
+        {
+          "name": "uses_mutable_global",
+          "qualified_name": "uses_mutable_global",
+          "class_name": null,
+          "location": {
+            "path": "tests/fixtures/sample_project/sample.py",
+            "start": {
+              "line": 17,
+              "column": 1,
+              "offset": 157
+            },
+            "end": {
+              "line": 18,
+              "column": 17,
+              "offset": 200
+            }
+          },
+          "external_purity": {
+            "primary": "impure_reads_external_state",
+            "severity": "warning",
+            "categories": [
+              "impure_reads_external_state"
+            ],
+            "reasons": [
+              {
+                "category": "impure_reads_external_state",
+                "message": "Reads mutable external state `STATE`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 18,
+                    "column": 12,
+                    "offset": 195
+                  },
+                  "end": {
+                    "line": 18,
+                    "column": 17,
+                    "offset": 200
+                  }
+                }
+              }
+            ]
+          },
+          "implementation_style": {
+            "primary": "no_reassignment",
+            "severity": "info",
+            "categories": [
+              "no_reassignment"
+            ],
+            "metrics": {
+              "reassignment_count": 0,
+              "cumulative_reassignment_count": 0,
+              "mutation_count": 0,
+              "loop_count": 0,
+              "branch_count": 0,
+              "max_nesting_depth": 0,
+              "intermediate_variable_count": 0,
+              "imperative_score": 0
+            }
+          }
+        },
+        {
+          "name": "mutates_global",
+          "qualified_name": "mutates_global",
+          "class_name": null,
+          "location": {
+            "path": "tests/fixtures/sample_project/sample.py",
+            "start": {
+              "line": 21,
+              "column": 1,
+              "offset": 203
+            },
+            "end": {
+              "line": 24,
+              "column": 17,
+              "offset": 278
+            }
+          },
+          "external_purity": {
+            "primary": "impure_writes_external_state",
+            "severity": "error",
+            "categories": [
+              "impure_reads_external_state",
+              "impure_writes_external_state"
+            ],
+            "reasons": [
+              {
+                "category": "impure_writes_external_state",
+                "message": "Declares external state access through `STATE`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 22,
+                    "column": 5,
+                    "offset": 229
+                  },
+                  "end": {
+                    "line": 22,
+                    "column": 17,
+                    "offset": 241
+                  }
+                }
+              },
+              {
+                "category": "impure_writes_external_state",
+                "message": "Mutates externally visible object `STATE` via `STATE.append`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 23,
+                    "column": 5,
+                    "offset": 246
+                  },
+                  "end": {
+                    "line": 23,
+                    "column": 20,
+                    "offset": 261
+                  }
+                }
+              },
+              {
+                "category": "impure_reads_external_state",
+                "message": "Reads mutable external state `STATE`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 23,
+                    "column": 5,
+                    "offset": 246
+                  },
+                  "end": {
+                    "line": 23,
+                    "column": 10,
+                    "offset": 251
+                  }
+                }
+              },
+              {
+                "category": "impure_reads_external_state",
+                "message": "Reads mutable external state `STATE`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 24,
+                    "column": 12,
+                    "offset": 273
+                  },
+                  "end": {
+                    "line": 24,
+                    "column": 17,
+                    "offset": 278
+                  }
+                }
+              }
+            ]
+          },
+          "implementation_style": {
+            "primary": "has_mutation",
+            "severity": "info",
+            "categories": [
+              "no_reassignment",
+              "has_mutation"
+            ],
+            "metrics": {
+              "reassignment_count": 0,
+              "cumulative_reassignment_count": 0,
+              "mutation_count": 1,
+              "loop_count": 0,
+              "branch_count": 0,
+              "max_nesting_depth": 0,
+              "intermediate_variable_count": 0,
+              "imperative_score": 1
+            }
+          }
+        },
+        {
+          "name": "too_many_assignments",
+          "qualified_name": "too_many_assignments",
+          "class_name": null,
+          "location": {
+            "path": "tests/fixtures/sample_project/sample.py",
+            "start": {
+              "line": 27,
+              "column": 1,
+              "offset": 281
+            },
+            "end": {
+              "line": 32,
+              "column": 13,
+              "offset": 386
+            }
+          },
+          "external_purity": {
+            "primary": "pure",
+            "severity": "info",
+            "categories": [
+              "pure"
+            ],
+            "reasons": []
+          },
+          "implementation_style": {
+            "primary": "no_reassignment",
+            "severity": "info",
+            "categories": [
+              "no_reassignment"
+            ],
+            "metrics": {
+              "reassignment_count": 0,
+              "cumulative_reassignment_count": 0,
+              "mutation_count": 0,
+              "loop_count": 0,
+              "branch_count": 0,
+              "max_nesting_depth": 0,
+              "intermediate_variable_count": 4,
+              "imperative_score": 4
+            }
+          }
+        },
+        {
+          "name": "direct_io",
+          "qualified_name": "direct_io",
+          "class_name": null,
+          "location": {
+            "path": "tests/fixtures/sample_project/sample.py",
+            "start": {
+              "line": 35,
+              "column": 1,
+              "offset": 389
+            },
+            "end": {
+              "line": 37,
+              "column": 22,
+              "offset": 447
+            }
+          },
+          "external_purity": {
+            "primary": "impure_direct_io",
+            "severity": "error",
+            "categories": [
+              "impure_direct_io"
+            ],
+            "reasons": [
+              {
+                "category": "impure_direct_io",
+                "message": "Calls effectful boundary API `print`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 36,
+                    "column": 5,
+                    "offset": 414
+                  },
+                  "end": {
+                    "line": 36,
+                    "column": 16,
+                    "offset": 425
+                  }
+                }
+              },
+              {
+                "category": "impure_direct_io",
+                "message": "Calls effectful boundary API `open`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 37,
+                    "column": 12,
+                    "offset": 437
+                  },
+                  "end": {
+                    "line": 37,
+                    "column": 22,
+                    "offset": 447
+                  }
+                }
+              }
+            ]
+          },
+          "implementation_style": {
+            "primary": "no_reassignment",
+            "severity": "info",
+            "categories": [
+              "no_reassignment"
+            ],
+            "metrics": {
+              "reassignment_count": 0,
+              "cumulative_reassignment_count": 0,
+              "mutation_count": 0,
+              "loop_count": 0,
+              "branch_count": 0,
+              "max_nesting_depth": 0,
+              "intermediate_variable_count": 0,
+              "imperative_score": 0
+            }
+          }
+        },
+        {
+          "name": "nondeterministic",
+          "qualified_name": "nondeterministic",
+          "class_name": null,
+          "location": {
+            "path": "tests/fixtures/sample_project/sample.py",
+            "start": {
+              "line": 40,
+              "column": 1,
+              "offset": 450
+            },
+            "end": {
+              "line": 41,
+              "column": 41,
+              "offset": 514
+            }
+          },
+          "external_purity": {
+            "primary": "impure_nondeterministic",
+            "severity": "error",
+            "categories": [
+              "impure_nondeterministic"
+            ],
+            "reasons": [
+              {
+                "category": "impure_nondeterministic",
+                "message": "Depends on non-deterministic API `random.random`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 41,
+                    "column": 12,
+                    "offset": 485
+                  },
+                  "end": {
+                    "line": 41,
+                    "column": 27,
+                    "offset": 500
+                  }
+                }
+              },
+              {
+                "category": "impure_nondeterministic",
+                "message": "Depends on non-deterministic API `time.time`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 41,
+                    "column": 30,
+                    "offset": 503
+                  },
+                  "end": {
+                    "line": 41,
+                    "column": 41,
+                    "offset": 514
+                  }
+                }
+              }
+            ]
+          },
+          "implementation_style": {
+            "primary": "no_reassignment",
+            "severity": "info",
+            "categories": [
+              "no_reassignment"
+            ],
+            "metrics": {
+              "reassignment_count": 0,
+              "cumulative_reassignment_count": 0,
+              "mutation_count": 0,
+              "loop_count": 0,
+              "branch_count": 0,
+              "max_nesting_depth": 0,
+              "intermediate_variable_count": 0,
+              "imperative_score": 0
+            }
+          }
+        },
+        {
+          "name": "external_state",
+          "qualified_name": "external_state",
+          "class_name": null,
+          "location": {
+            "path": "tests/fixtures/sample_project/sample.py",
+            "start": {
+              "line": 44,
+              "column": 1,
+              "offset": 517
+            },
+            "end": {
+              "line": 47,
+              "column": 17,
+              "offset": 602
+            }
+          },
+          "external_purity": {
+            "primary": "impure_writes_external_state",
+            "severity": "error",
+            "categories": [
+              "impure_writes_external_state"
+            ],
+            "reasons": [
+              {
+                "category": "impure_writes_external_state",
+                "message": "Mutates externally visible state `obj`.",
+                "location": {
+                  "path": "tests/fixtures/sample_project/sample.py",
+                  "start": {
+                    "line": 45,
+                    "column": 5,
+                    "offset": 556
+                  },
+                  "end": {
+                    "line": 45,
+                    "column": 14,
+                    "offset": 565
+                  }
+                }
+              }
+            ]
+          },
+          "implementation_style": {
+            "primary": "has_mutation",
+            "severity": "info",
+            "categories": [
+              "no_reassignment",
+              "has_mutation"
+            ],
+            "metrics": {
+              "reassignment_count": 0,
+              "cumulative_reassignment_count": 0,
+              "mutation_count": 1,
+              "loop_count": 0,
+              "branch_count": 0,
+              "max_nesting_depth": 0,
+              "intermediate_variable_count": 0,
+              "imperative_score": 1
+            }
+          }
+        }
+      ],
       "diagnostics": [
         {
           "rule_id": "mutable_global_state",

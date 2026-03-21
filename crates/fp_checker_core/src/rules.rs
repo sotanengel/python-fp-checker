@@ -244,7 +244,23 @@ impl Rule for ExternalStateSideEffectRule {
         RuleId::ExternalStateSideEffect
     }
 
-    fn check(&self, _module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+    fn check(&self, module: &Module, function: &FunctionDef) -> Vec<Diagnostic> {
+        let parameter_names = function
+            .parameters
+            .iter()
+            .map(|parameter| parameter.name.clone())
+            .collect::<BTreeSet<_>>();
+        let local_bindings = function
+            .local_bindings
+            .iter()
+            .cloned()
+            .collect::<BTreeSet<_>>();
+        let declared_globals = collect_declared_globals(function);
+        let module_globals = module
+            .globals
+            .iter()
+            .map(|binding| binding.name.clone())
+            .collect::<BTreeSet<_>>();
         let mut diagnostics = Vec::new();
         walk_function(function, &mut |statement, expression| {
             if let Some(statement) = statement {
@@ -253,7 +269,15 @@ impl Rule for ExternalStateSideEffectRule {
                         if matches!(
                             target.kind,
                             ExpressionKind::Attribute { .. } | ExpressionKind::Subscript { .. }
-                        ) {
+                        ) && target.base_name().is_some_and(|base_name| {
+                            is_external_mutation_base(
+                                &base_name,
+                                &parameter_names,
+                                &local_bindings,
+                                &declared_globals,
+                                &module_globals,
+                            )
+                        }) {
                             diagnostics.push(build_diagnostic(
                                 RuleId::ExternalStateSideEffect,
                                 function,
@@ -268,13 +292,37 @@ impl Rule for ExternalStateSideEffectRule {
 
             if let Some(expression) = expression {
                 if let Some(call) = as_call(expression).filter(|path| is_side_effect_call(path)) {
-                    diagnostics.push(build_diagnostic(
-                        RuleId::ExternalStateSideEffect,
-                        function,
-                        expression.location.clone(),
-                        format!("Detected call `{call}` that may mutate external state."),
-                        Some("Push side effects to the boundary layer.".to_owned()),
-                    ));
+                    if is_in_place_mutation_call(&call) {
+                        if matches!(
+                            &expression.kind,
+                            ExpressionKind::Call { function: callee, .. }
+                                if callee.base_name().is_some_and(|base_name| {
+                                is_external_mutation_base(
+                                    &base_name,
+                                    &parameter_names,
+                                    &local_bindings,
+                                    &declared_globals,
+                                    &module_globals,
+                                )
+                                })
+                        ) {
+                            diagnostics.push(build_diagnostic(
+                                RuleId::ExternalStateSideEffect,
+                                function,
+                                expression.location.clone(),
+                                format!("Detected call `{call}` that may mutate external state."),
+                                Some("Push side effects to the boundary layer.".to_owned()),
+                            ));
+                        }
+                    } else {
+                        diagnostics.push(build_diagnostic(
+                            RuleId::ExternalStateSideEffect,
+                            function,
+                            expression.location.clone(),
+                            format!("Detected call `{call}` that may mutate external state."),
+                            Some("Push side effects to the boundary layer.".to_owned()),
+                        ));
+                    }
                 }
             }
         });
@@ -1303,7 +1351,7 @@ fn as_call(expression: &Expression) -> Option<String> {
     }
 }
 
-fn is_direct_io_call(path: &str) -> bool {
+pub(crate) fn is_direct_io_call(path: &str) -> bool {
     matches!(
         path,
         "print"
@@ -1322,7 +1370,7 @@ fn is_direct_io_call(path: &str) -> bool {
         .is_some_and(|segment| matches!(segment, "read" | "write"))
 }
 
-fn is_non_deterministic_call(path: &str) -> bool {
+pub(crate) fn is_non_deterministic_call(path: &str) -> bool {
     path.starts_with("random.")
         || path.starts_with("secrets.")
         || matches!(
@@ -1348,14 +1396,14 @@ fn is_side_effect_call(path: &str) -> bool {
         })
 }
 
-fn is_direct_effectful_call(path: &str) -> bool {
+pub(crate) fn is_direct_effectful_call(path: &str) -> bool {
     matches!(path, "print" | "open")
         || path.starts_with("logging.")
         || path.starts_with("requests.")
         || path.starts_with("subprocess.")
 }
 
-fn is_in_place_mutation_call(path: &str) -> bool {
+pub(crate) fn is_in_place_mutation_call(path: &str) -> bool {
     path.rsplit('.').next().is_some_and(|last_segment| {
         matches!(
             last_segment,
@@ -1396,22 +1444,42 @@ fn is_class_state_mutation_call(path: &str) -> bool {
         && (is_in_place_mutation_call(path) || is_side_effect_call(path))
 }
 
-fn referential_transparency_call_hint(path: &str) -> Option<&'static str> {
+pub(crate) fn ambient_dependency_path(path: &str) -> Option<&str> {
     match path {
-        "eval" | "exec" | "compile" => {
+        "eval" | "exec" | "compile" | "globals" | "locals" | "vars" => Some(path),
+        "os.getenv" | "os.getenvb" | "os.getcwd" | "pathlib.Path.cwd" | "pathlib.Path.home" => {
+            Some(path)
+        }
+        _ => None,
+    }
+}
+
+fn referential_transparency_call_hint(path: &str) -> Option<&'static str> {
+    match ambient_dependency_path(path) {
+        Some("eval" | "exec" | "compile") => {
             Some("Avoid dynamic execution; use explicit branching or a safe parser instead.")
         }
-        "globals" | "locals" | "vars" => {
+        Some("globals" | "locals" | "vars") => {
             Some("Do not depend on implicit namespaces; accept the required values as arguments.")
         }
-        "os.getenv" | "os.getenvb" | "os.getcwd" | "pathlib.Path.cwd" | "pathlib.Path.home" => {
+        Some("os.getenv" | "os.getenvb" | "os.getcwd" | "pathlib.Path.cwd" | "pathlib.Path.home") => {
             Some("Resolve environment and working-directory dependencies at the call site and inject the resulting values.")
         }
         _ => None,
     }
 }
 
-fn referential_transparency_reference_path(expression: &Expression) -> Option<String> {
+pub(crate) fn ambient_dependency_call_path(expression: &Expression) -> Option<String> {
+    match &expression.kind {
+        ExpressionKind::Name { id } => ambient_dependency_path(id).map(ToOwned::to_owned),
+        ExpressionKind::Attribute { .. } => expression
+            .path()
+            .and_then(|path| ambient_dependency_path(&path).map(ToOwned::to_owned)),
+        _ => None,
+    }
+}
+
+pub(crate) fn referential_transparency_reference_path(expression: &Expression) -> Option<String> {
     match &expression.kind {
         ExpressionKind::Attribute { .. } => expression.path().filter(|path| {
             matches!(
@@ -1427,6 +1495,19 @@ fn referential_transparency_reference_path(expression: &Expression) -> Option<St
         }),
         _ => None,
     }
+}
+
+fn is_external_mutation_base(
+    base_name: &str,
+    parameter_names: &BTreeSet<String>,
+    local_bindings: &BTreeSet<String>,
+    declared_globals: &BTreeSet<String>,
+    module_globals: &BTreeSet<String>,
+) -> bool {
+    parameter_names.contains(base_name)
+        || declared_globals.contains(base_name)
+        || matches!(base_name, "self" | "cls")
+        || (module_globals.contains(base_name) && !local_bindings.contains(base_name))
 }
 
 fn deprecated_api_replacement(path: &str) -> Option<&'static str> {

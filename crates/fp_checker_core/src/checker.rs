@@ -1,3 +1,4 @@
+use crate::assessment::assess_function;
 use crate::config::CheckerConfig;
 use crate::parser::{ParserAdapter, RustPythonParser};
 use crate::report::{FileReport, Report, Summary};
@@ -88,12 +89,14 @@ fn analyze_source(
         .filter(|function| function.is_ignored())
         .count();
     let mut diagnostics = parsed.diagnostics;
+    let mut function_assessments = Vec::new();
 
     for function in &parsed.module.functions {
         if function.is_ignored() {
             continue;
         }
         diagnostics.extend(run_rules(&parsed.module, function, config));
+        function_assessments.push(assess_function(&parsed.module, function, config));
     }
 
     diagnostics.sort_by(|left, right| {
@@ -115,6 +118,7 @@ fn analyze_source(
         path: path.to_owned(),
         checked_functions,
         ignored_functions,
+        function_assessments,
         diagnostics,
     }
 }

@@ -1,6 +1,7 @@
-use crate::model::{RuleId, Severity};
+use crate::model::{ExternalPurityCategory, ImplementationStyleCategory, RuleId, Severity};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
+use std::fmt;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
@@ -37,6 +38,9 @@ pub struct CheckerConfig {
     pub enabled_rules: Option<BTreeSet<RuleId>>,
     pub ignore_decorator_name: String,
     pub base_dir: Option<PathBuf>,
+    pub purity: PurityConfig,
+    pub style: StyleConfig,
+    pub allowlists: AllowlistsConfig,
     pub custom_rules: Vec<CustomRuleConfig>,
 }
 
@@ -56,6 +60,9 @@ impl Default for CheckerConfig {
             enabled_rules: None,
             ignore_decorator_name: "fp_ignore".to_owned(),
             base_dir: None,
+            purity: PurityConfig::default(),
+            style: StyleConfig::default(),
+            allowlists: AllowlistsConfig::default(),
             custom_rules: Vec::new(),
         }
     }
@@ -138,6 +145,9 @@ impl CheckerConfig {
                 .ignore_decorator_name
                 .unwrap_or_else(|| self.ignore_decorator_name.clone()),
             base_dir: self.base_dir.clone(),
+            purity: merge_purity_config(self.purity, other.purity),
+            style: merge_style_config(self.style, other.style),
+            allowlists: merge_allowlists_config(&self.allowlists, other.allowlists),
             custom_rules: other
                 .custom_rules
                 .unwrap_or_else(|| self.custom_rules.clone()),
@@ -196,6 +206,162 @@ fn default_custom_rule_enabled() -> bool {
     true
 }
 
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum UnknownCallBehavior {
+    #[default]
+    AssumePure,
+    AssumeImpure,
+    WarnUnknown,
+    RequireAnnotation,
+}
+
+impl fmt::Display for UnknownCallBehavior {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let value = match self {
+            Self::AssumePure => "assume_pure",
+            Self::AssumeImpure => "assume_impure",
+            Self::WarnUnknown => "warn_unknown",
+            Self::RequireAnnotation => "require_annotation",
+        };
+        f.write_str(value)
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct PurityConfig {
+    pub enable: bool,
+    pub treat_unknown_calls_as: UnknownCallBehavior,
+    pub self_attribute_reads_as_external_state: bool,
+    pub treat_local_mutation_as_impurity: bool,
+    pub severity: PuritySeverityConfig,
+}
+
+impl Default for PurityConfig {
+    fn default() -> Self {
+        Self {
+            enable: true,
+            treat_unknown_calls_as: UnknownCallBehavior::AssumePure,
+            self_attribute_reads_as_external_state: true,
+            treat_local_mutation_as_impurity: false,
+            severity: PuritySeverityConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct PuritySeverityConfig {
+    pub pure: Severity,
+    pub impure_reads_external_state: Severity,
+    pub impure_writes_external_state: Severity,
+    pub impure_direct_io: Severity,
+    pub impure_nondeterministic: Severity,
+    pub impure_unknown_call: Severity,
+    pub impure_exceptional_control_dependency: Severity,
+}
+
+impl Default for PuritySeverityConfig {
+    fn default() -> Self {
+        Self {
+            pure: Severity::Info,
+            impure_reads_external_state: Severity::Warning,
+            impure_writes_external_state: Severity::Error,
+            impure_direct_io: Severity::Error,
+            impure_nondeterministic: Severity::Error,
+            impure_unknown_call: Severity::Warning,
+            impure_exceptional_control_dependency: Severity::Warning,
+        }
+    }
+}
+
+impl PuritySeverityConfig {
+    #[must_use]
+    pub fn severity_for(&self, category: ExternalPurityCategory) -> Severity {
+        match category {
+            ExternalPurityCategory::Pure => self.pure,
+            ExternalPurityCategory::ImpureReadsExternalState => self.impure_reads_external_state,
+            ExternalPurityCategory::ImpureWritesExternalState => self.impure_writes_external_state,
+            ExternalPurityCategory::ImpureDirectIo => self.impure_direct_io,
+            ExternalPurityCategory::ImpureNondeterministic => self.impure_nondeterministic,
+            ExternalPurityCategory::ImpureUnknownCall => self.impure_unknown_call,
+            ExternalPurityCategory::ImpureExceptionalControlDependency => {
+                self.impure_exceptional_control_dependency
+            }
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct StyleConfig {
+    pub enable: bool,
+    pub reassignment_threshold: usize,
+    pub mutation_threshold: usize,
+    pub imperative_style_threshold: usize,
+    pub severity: StyleSeverityConfig,
+}
+
+impl Default for StyleConfig {
+    fn default() -> Self {
+        Self {
+            enable: true,
+            reassignment_threshold: 3,
+            mutation_threshold: 2,
+            imperative_style_threshold: 8,
+            severity: StyleSeverityConfig::default(),
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct StyleSeverityConfig {
+    pub no_reassignment: Severity,
+    pub has_reassignment: Severity,
+    pub reassignment_heavy: Severity,
+    pub has_mutation: Severity,
+    pub mutation_heavy: Severity,
+    pub imperative_style_high: Severity,
+}
+
+impl Default for StyleSeverityConfig {
+    fn default() -> Self {
+        Self {
+            no_reassignment: Severity::Info,
+            has_reassignment: Severity::Info,
+            reassignment_heavy: Severity::Warning,
+            has_mutation: Severity::Info,
+            mutation_heavy: Severity::Warning,
+            imperative_style_high: Severity::Error,
+        }
+    }
+}
+
+impl StyleSeverityConfig {
+    #[must_use]
+    pub fn severity_for(&self, category: ImplementationStyleCategory) -> Severity {
+        match category {
+            ImplementationStyleCategory::NoReassignment => self.no_reassignment,
+            ImplementationStyleCategory::HasReassignment => self.has_reassignment,
+            ImplementationStyleCategory::ReassignmentHeavy => self.reassignment_heavy,
+            ImplementationStyleCategory::HasMutation => self.has_mutation,
+            ImplementationStyleCategory::MutationHeavy => self.mutation_heavy,
+            ImplementationStyleCategory::ImperativeStyleHigh => self.imperative_style_high,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub struct AllowlistsConfig {
+    #[serde(default)]
+    pub pure_calls: Vec<String>,
+    #[serde(default)]
+    pub impure_calls: Vec<String>,
+}
+
 #[derive(Debug, Clone, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PartialCheckerConfig {
@@ -205,7 +371,53 @@ pub struct PartialCheckerConfig {
     pub exclude: Option<Vec<String>>,
     pub rules: Option<Vec<RuleId>>,
     pub ignore_decorator_name: Option<String>,
+    pub purity: Option<PartialPurityConfig>,
+    pub style: Option<PartialStyleConfig>,
+    pub allowlists: Option<AllowlistsConfig>,
     pub custom_rules: Option<Vec<CustomRuleConfig>>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartialPurityConfig {
+    pub enable: Option<bool>,
+    pub treat_unknown_calls_as: Option<UnknownCallBehavior>,
+    pub self_attribute_reads_as_external_state: Option<bool>,
+    pub treat_local_mutation_as_impurity: Option<bool>,
+    pub severity: Option<PartialPuritySeverityConfig>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartialStyleConfig {
+    pub enable: Option<bool>,
+    pub reassignment_threshold: Option<usize>,
+    pub mutation_threshold: Option<usize>,
+    pub imperative_style_threshold: Option<usize>,
+    pub severity: Option<PartialStyleSeverityConfig>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartialPuritySeverityConfig {
+    pub pure: Option<Severity>,
+    pub impure_reads_external_state: Option<Severity>,
+    pub impure_writes_external_state: Option<Severity>,
+    pub impure_direct_io: Option<Severity>,
+    pub impure_nondeterministic: Option<Severity>,
+    pub impure_unknown_call: Option<Severity>,
+    pub impure_exceptional_control_dependency: Option<Severity>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PartialStyleSeverityConfig {
+    pub no_reassignment: Option<Severity>,
+    pub has_reassignment: Option<Severity>,
+    pub reassignment_heavy: Option<Severity>,
+    pub has_mutation: Option<Severity>,
+    pub mutation_heavy: Option<Severity>,
+    pub imperative_style_high: Option<Severity>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -278,5 +490,103 @@ pub fn discover_config(target: impl AsRef<Path>) -> Option<PathBuf> {
         if !cursor.pop() {
             return None;
         }
+    }
+}
+
+fn merge_purity_config(base: PurityConfig, partial: Option<PartialPurityConfig>) -> PurityConfig {
+    let Some(partial) = partial else {
+        return base;
+    };
+
+    PurityConfig {
+        enable: partial.enable.unwrap_or(base.enable),
+        treat_unknown_calls_as: partial
+            .treat_unknown_calls_as
+            .unwrap_or(base.treat_unknown_calls_as),
+        self_attribute_reads_as_external_state: partial
+            .self_attribute_reads_as_external_state
+            .unwrap_or(base.self_attribute_reads_as_external_state),
+        treat_local_mutation_as_impurity: partial
+            .treat_local_mutation_as_impurity
+            .unwrap_or(base.treat_local_mutation_as_impurity),
+        severity: merge_purity_severity_config(base.severity, partial.severity),
+    }
+}
+
+fn merge_style_config(base: StyleConfig, partial: Option<PartialStyleConfig>) -> StyleConfig {
+    let Some(partial) = partial else {
+        return base;
+    };
+
+    StyleConfig {
+        enable: partial.enable.unwrap_or(base.enable),
+        reassignment_threshold: partial
+            .reassignment_threshold
+            .unwrap_or(base.reassignment_threshold),
+        mutation_threshold: partial
+            .mutation_threshold
+            .unwrap_or(base.mutation_threshold),
+        imperative_style_threshold: partial
+            .imperative_style_threshold
+            .unwrap_or(base.imperative_style_threshold),
+        severity: merge_style_severity_config(base.severity, partial.severity),
+    }
+}
+
+fn merge_allowlists_config(
+    base: &AllowlistsConfig,
+    partial: Option<AllowlistsConfig>,
+) -> AllowlistsConfig {
+    partial.unwrap_or_else(|| base.clone())
+}
+
+fn merge_purity_severity_config(
+    base: PuritySeverityConfig,
+    partial: Option<PartialPuritySeverityConfig>,
+) -> PuritySeverityConfig {
+    let Some(partial) = partial else {
+        return base;
+    };
+
+    PuritySeverityConfig {
+        pure: partial.pure.unwrap_or(base.pure),
+        impure_reads_external_state: partial
+            .impure_reads_external_state
+            .unwrap_or(base.impure_reads_external_state),
+        impure_writes_external_state: partial
+            .impure_writes_external_state
+            .unwrap_or(base.impure_writes_external_state),
+        impure_direct_io: partial.impure_direct_io.unwrap_or(base.impure_direct_io),
+        impure_nondeterministic: partial
+            .impure_nondeterministic
+            .unwrap_or(base.impure_nondeterministic),
+        impure_unknown_call: partial
+            .impure_unknown_call
+            .unwrap_or(base.impure_unknown_call),
+        impure_exceptional_control_dependency: partial
+            .impure_exceptional_control_dependency
+            .unwrap_or(base.impure_exceptional_control_dependency),
+    }
+}
+
+fn merge_style_severity_config(
+    base: StyleSeverityConfig,
+    partial: Option<PartialStyleSeverityConfig>,
+) -> StyleSeverityConfig {
+    let Some(partial) = partial else {
+        return base;
+    };
+
+    StyleSeverityConfig {
+        no_reassignment: partial.no_reassignment.unwrap_or(base.no_reassignment),
+        has_reassignment: partial.has_reassignment.unwrap_or(base.has_reassignment),
+        reassignment_heavy: partial
+            .reassignment_heavy
+            .unwrap_or(base.reassignment_heavy),
+        has_mutation: partial.has_mutation.unwrap_or(base.has_mutation),
+        mutation_heavy: partial.mutation_heavy.unwrap_or(base.mutation_heavy),
+        imperative_style_high: partial
+            .imperative_style_high
+            .unwrap_or(base.imperative_style_high),
     }
 }

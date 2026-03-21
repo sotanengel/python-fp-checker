@@ -50,8 +50,45 @@ fn json_report_matches_expected_shape() {
         .and_then(Value::as_u64)
         .is_some());
     assert!(first_file
+        .get("function_assessments")
+        .and_then(Value::as_array)
+        .is_some());
+    assert!(first_file
         .get("diagnostics")
         .and_then(Value::as_array)
+        .is_some());
+
+    let first_assessment = &first_file
+        .get("function_assessments")
+        .and_then(Value::as_array)
+        .unwrap()[0];
+    assert!(first_assessment
+        .get("qualified_name")
+        .and_then(Value::as_str)
+        .is_some());
+    assert!(first_assessment
+        .get("external_purity")
+        .and_then(Value::as_object)
+        .is_some());
+    assert!(first_assessment
+        .get("external_purity")
+        .and_then(|value| value.get("severity"))
+        .and_then(Value::as_str)
+        .is_some());
+    assert!(first_assessment
+        .get("implementation_style")
+        .and_then(Value::as_object)
+        .is_some());
+    assert!(first_assessment
+        .get("implementation_style")
+        .and_then(|value| value.get("severity"))
+        .and_then(Value::as_str)
+        .is_some());
+    assert!(first_assessment
+        .get("implementation_style")
+        .and_then(|value| value.get("metrics"))
+        .and_then(|metrics| metrics.get("cumulative_reassignment_count"))
+        .and_then(Value::as_u64)
         .is_some());
 
     let first_diagnostic = &first_file
@@ -114,6 +151,11 @@ fn sarif_report_matches_expected_shape() {
         .get("artifacts")
         .and_then(Value::as_array)
         .is_some_and(|artifacts| !artifacts.is_empty()));
+    assert!(first_run["results"].as_array().is_some_and(|results| {
+        results
+            .iter()
+            .any(|result| result["properties"]["kind"].as_str() == Some("function_assessment"))
+    }));
 }
 
 #[test]

@@ -61,6 +61,15 @@ fn external_state_side_effect_rule_detects_attribute_write() {
 }
 
 #[test]
+fn external_state_side_effect_rule_ignores_local_collection_mutation() {
+    let diagnostics = run_rule(
+        &RuleId::ExternalStateSideEffect,
+        "def f(items):\n    out = []\n    out.append(len(items))\n    return out\n",
+    );
+    assert_eq!(diagnostics.len(), 0);
+}
+
+#[test]
 fn mutable_default_argument_rule_detects_mutable_defaults() {
     let diagnostics = run_rule(
         &RuleId::MutableDefaultArgument,

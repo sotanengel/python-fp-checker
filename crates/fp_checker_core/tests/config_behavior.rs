@@ -1,9 +1,11 @@
 use fp_checker_core::{
-    check_path, discover_config, load_config_from_path, CheckerConfig, OutputFormat, RuleId,
-    Severity,
+    check_path, discover_config, load_config_from_path, CheckerConfig, ExternalPurityCategory,
+    ImplementationStyleCategory, OutputFormat, RuleId, Severity,
 };
 use std::collections::BTreeSet;
+use std::fs;
 use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 fn fixture_path(relative: &str) -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -120,4 +122,85 @@ fn validation_rejects_unknown_custom_rule_selection() {
 
     let error = config.validate().unwrap_err();
     assert!(error.to_string().contains("unknown rule selection"));
+}
+
+#[test]
+fn nested_purity_and_style_settings_are_loaded() {
+    let unique = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap()
+        .as_nanos();
+    let path = std::env::temp_dir().join(format!("fp-checker-{unique}.toml"));
+    fs::write(
+        &path,
+        r#"
+[fp_checker]
+
+[fp_checker.purity]
+enable = true
+treat_unknown_calls_as = "warn_unknown"
+self_attribute_reads_as_external_state = false
+
+[fp_checker.purity.severity]
+impure_direct_io = "warning"
+impure_unknown_call = "error"
+
+[fp_checker.style]
+enable = true
+reassignment_threshold = 5
+mutation_threshold = 4
+imperative_style_threshold = 9
+
+[fp_checker.style.severity]
+has_reassignment = "warning"
+imperative_style_high = "warning"
+
+[fp_checker.allowlists]
+pure_calls = ["math.sqrt"]
+impure_calls = ["requests.get"]
+"#,
+    )
+    .unwrap();
+
+    let config = load_config_from_path(&path).unwrap();
+    fs::remove_file(&path).unwrap();
+
+    assert_eq!(
+        config.purity.treat_unknown_calls_as.to_string(),
+        "warn_unknown"
+    );
+    assert!(!config.purity.self_attribute_reads_as_external_state);
+    assert_eq!(
+        config
+            .purity
+            .severity
+            .severity_for(ExternalPurityCategory::ImpureDirectIo),
+        Severity::Warning
+    );
+    assert_eq!(
+        config
+            .purity
+            .severity
+            .severity_for(ExternalPurityCategory::ImpureUnknownCall),
+        Severity::Error
+    );
+    assert_eq!(config.style.reassignment_threshold, 5);
+    assert_eq!(config.style.mutation_threshold, 4);
+    assert_eq!(config.style.imperative_style_threshold, 9);
+    assert_eq!(
+        config
+            .style
+            .severity
+            .severity_for(ImplementationStyleCategory::HasReassignment),
+        Severity::Warning
+    );
+    assert_eq!(
+        config
+            .style
+            .severity
+            .severity_for(ImplementationStyleCategory::ImperativeStyleHigh),
+        Severity::Warning
+    );
+    assert_eq!(config.allowlists.pure_calls, vec!["math.sqrt"]);
+    assert_eq!(config.allowlists.impure_calls, vec!["requests.get"]);
 }

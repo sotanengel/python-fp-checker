@@ -1,5 +1,8 @@
 use crate::config::OutputFormat;
-use crate::model::{Diagnostic, FixHint, RuleId, Severity};
+use crate::model::{
+    Diagnostic, ExternalPurityAssessment, ExternalPurityCategory, FixHint, FunctionAssessment,
+    ImplementationStyleAssessment, ImplementationStyleCategory, RuleId, Severity,
+};
 use serde::Serialize;
 use serde_json::json;
 use std::collections::BTreeSet;
@@ -9,6 +12,7 @@ pub struct FileReport {
     pub path: String,
     pub checked_functions: usize,
     pub ignored_functions: usize,
+    pub function_assessments: Vec<FunctionAssessment>,
     pub diagnostics: Vec<Diagnostic>,
 }
 
@@ -33,6 +37,21 @@ impl Report {
             file.diagnostics
                 .iter()
                 .any(|diagnostic| diagnostic.severity >= fail_on)
+                || file.function_assessments.iter().any(|assessment| {
+                    let purity_fails =
+                        external_purity_is_finding(assessment.external_purity.as_ref())
+                            && assessment
+                                .external_purity
+                                .as_ref()
+                                .is_some_and(|purity| purity.severity >= fail_on);
+                    let style_fails =
+                        implementation_style_is_finding(assessment.implementation_style.as_ref())
+                            && assessment
+                                .implementation_style
+                                .as_ref()
+                                .is_some_and(|style| style.severity >= fail_on);
+                    purity_fails || style_fails
+                })
         })
     }
 }
@@ -70,6 +89,20 @@ fn render_text(report: &Report) -> String {
             file.ignored_functions,
             file.diagnostics.len()
         ));
+        for assessment in &file.function_assessments {
+            let purity = assessment.external_purity.as_ref().map_or_else(
+                || "disabled".to_owned(),
+                |value| format!("{}[{}]", value.primary, value.severity),
+            );
+            let style = assessment.implementation_style.as_ref().map_or_else(
+                || "disabled".to_owned(),
+                |value| format!("{}[{}]", value.primary, value.severity),
+            );
+            lines.push(format!(
+                "  function {} purity={} style={}",
+                assessment.qualified_name, purity, style,
+            ));
+        }
         for diagnostic in &file.diagnostics {
             lines.push(format!(
                 "  [{}] {}:{}:{} {} ({})",
@@ -94,17 +127,51 @@ fn render_text(report: &Report) -> String {
 
 fn build_sarif_report(report: &Report) -> serde_json::Value {
     let mut artifacts = BTreeSet::new();
-    let mut rules = BTreeSet::new();
+    let mut diagnostic_rules = BTreeSet::new();
+    let mut assessment_rules = BTreeSet::new();
     let mut results = Vec::new();
 
     for file in &report.files {
         artifacts.insert(file.path.clone());
         for diagnostic in &file.diagnostics {
             artifacts.insert(diagnostic.path.clone());
-            rules.insert(diagnostic.rule_id.clone());
+            diagnostic_rules.insert(diagnostic.rule_id.clone());
             results.push(build_sarif_result(diagnostic));
         }
+        for assessment in &file.function_assessments {
+            artifacts.insert(assessment.location.path.clone());
+            if let Some(result) = build_external_purity_sarif_result(assessment) {
+                assessment_rules.insert(external_purity_rule_id(
+                    assessment
+                        .external_purity
+                        .as_ref()
+                        .expect("external purity exists")
+                        .primary,
+                ));
+                results.push(result);
+            }
+            if let Some(result) = build_implementation_style_sarif_result(assessment) {
+                assessment_rules.insert(implementation_style_rule_id(
+                    assessment
+                        .implementation_style
+                        .as_ref()
+                        .expect("implementation style exists")
+                        .primary,
+                ));
+                results.push(result);
+            }
+        }
     }
+
+    let mut sarif_rules = diagnostic_rules
+        .iter()
+        .map(build_sarif_rule)
+        .collect::<Vec<_>>();
+    sarif_rules.extend(
+        assessment_rules
+            .iter()
+            .map(|rule_id| build_assessment_sarif_rule(rule_id)),
+    );
 
     json!({
         "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
@@ -115,7 +182,7 @@ fn build_sarif_report(report: &Report) -> serde_json::Value {
                     "driver": {
                         "name": "fp-checker",
                         "informationUri": "https://github.com/sotanengel/python-fp-checker",
-                        "rules": rules.iter().map(build_sarif_rule).collect::<Vec<_>>()
+                        "rules": sarif_rules
                     }
                 },
                 "artifacts": artifacts.into_iter().map(|uri| {
@@ -139,6 +206,74 @@ fn build_sarif_report(report: &Report) -> serde_json::Value {
     })
 }
 
+fn build_external_purity_sarif_result(
+    assessment: &FunctionAssessment,
+) -> Option<serde_json::Value> {
+    let purity = assessment.external_purity.as_ref()?;
+    if !external_purity_is_finding(Some(purity)) {
+        return None;
+    }
+
+    Some(json!({
+        "ruleId": external_purity_rule_id(purity.primary),
+        "level": sarif_level(purity.severity),
+        "message": {
+            "text": format!("Function `{}` is classified as `{}`.", assessment.qualified_name, purity.primary)
+        },
+        "locations": [build_assessment_location(assessment)],
+        "properties": {
+            "kind": "function_assessment",
+            "axis": "external_purity",
+            "function": assessment.qualified_name,
+            "category": purity.primary.to_string(),
+            "categories": purity.categories.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "reasons": purity.reasons
+        }
+    }))
+}
+
+fn build_implementation_style_sarif_result(
+    assessment: &FunctionAssessment,
+) -> Option<serde_json::Value> {
+    let style = assessment.implementation_style.as_ref()?;
+    if !implementation_style_is_finding(Some(style)) {
+        return None;
+    }
+
+    Some(json!({
+        "ruleId": implementation_style_rule_id(style.primary),
+        "level": sarif_level(style.severity),
+        "message": {
+            "text": format!("Function `{}` is classified as `{}`.", assessment.qualified_name, style.primary)
+        },
+        "locations": [build_assessment_location(assessment)],
+        "properties": {
+            "kind": "function_assessment",
+            "axis": "implementation_style",
+            "function": assessment.qualified_name,
+            "category": style.primary.to_string(),
+            "categories": style.categories.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "metrics": style.metrics
+        }
+    }))
+}
+
+fn build_assessment_location(assessment: &FunctionAssessment) -> serde_json::Value {
+    json!({
+        "physicalLocation": {
+            "artifactLocation": {
+                "uri": assessment.location.path
+            },
+            "region": {
+                "startLine": assessment.location.start.line,
+                "startColumn": assessment.location.start.column,
+                "endLine": assessment.location.end.as_ref().map_or(assessment.location.start.line, |end| end.line),
+                "endColumn": assessment.location.end.as_ref().map_or(assessment.location.start.column, |end| end.column)
+            }
+        }
+    })
+}
+
 fn build_sarif_rule(rule_id: &RuleId) -> serde_json::Value {
     json!({
         "id": rule_id.as_str(),
@@ -148,6 +283,19 @@ fn build_sarif_rule(rule_id: &RuleId) -> serde_json::Value {
         },
         "help": {
             "text": sarif_rule_help(rule_id)
+        }
+    })
+}
+
+fn build_assessment_sarif_rule(rule_id: &str) -> serde_json::Value {
+    json!({
+        "id": rule_id,
+        "name": rule_id,
+        "shortDescription": {
+            "text": assessment_sarif_rule_description(rule_id)
+        },
+        "help": {
+            "text": assessment_sarif_rule_help(rule_id)
         }
     })
 }
@@ -200,6 +348,74 @@ fn sarif_level(severity: Severity) -> &'static str {
         Severity::Error => "error",
         Severity::Warning => "warning",
         Severity::Info => "note",
+    }
+}
+
+fn external_purity_is_finding(assessment: Option<&ExternalPurityAssessment>) -> bool {
+    assessment.is_some_and(|purity| purity.primary != ExternalPurityCategory::Pure)
+}
+
+fn implementation_style_is_finding(assessment: Option<&ImplementationStyleAssessment>) -> bool {
+    assessment.is_some_and(|style| style.primary != ImplementationStyleCategory::NoReassignment)
+}
+
+fn external_purity_rule_id(category: ExternalPurityCategory) -> String {
+    format!("external_purity_{category}")
+}
+
+fn implementation_style_rule_id(category: ImplementationStyleCategory) -> String {
+    format!("implementation_style_{category}")
+}
+
+fn assessment_sarif_rule_description(rule_id: &str) -> String {
+    if let Some(category) = rule_id.strip_prefix("external_purity_") {
+        format!("Function-level external purity assessment for `{category}`.")
+    } else if let Some(category) = rule_id.strip_prefix("implementation_style_") {
+        format!("Function-level implementation-style assessment for `{category}`.")
+    } else {
+        "Function-level assessment.".to_owned()
+    }
+}
+
+fn assessment_sarif_rule_help(rule_id: &str) -> String {
+    if let Some(category) = rule_id.strip_prefix("external_purity_") {
+        match category {
+            "impure_reads_external_state" => {
+                "Pass external state as explicit arguments instead of reading it implicitly."
+                    .to_owned()
+            }
+            "impure_writes_external_state" => {
+                "Return updated values instead of mutating externally visible state.".to_owned()
+            }
+            "impure_direct_io" => "Move I/O to the boundary layer.".to_owned(),
+            "impure_nondeterministic" => {
+                "Inject time, randomness, environment, and process state as dependencies."
+                    .to_owned()
+            }
+            "impure_unknown_call" => {
+                "Annotate the callee or add it to the allowlist/denylist.".to_owned()
+            }
+            "impure_exceptional_control_dependency" => {
+                "Replace exception-driven behavior with explicit control flow.".to_owned()
+            }
+            _ => "Review the purity classification.".to_owned(),
+        }
+    } else if let Some(category) = rule_id.strip_prefix("implementation_style_") {
+        match category {
+            "has_reassignment" | "reassignment_heavy" => {
+                "Reduce repeated assignment and prefer value-oriented flow.".to_owned()
+            }
+            "has_mutation" | "mutation_heavy" => {
+                "Prefer returning new values over mutating objects in place.".to_owned()
+            }
+            "imperative_style_high" => {
+                "Split the function and reduce mutation, branching, and intermediate state."
+                    .to_owned()
+            }
+            _ => "Review the implementation-style classification.".to_owned(),
+        }
+    } else {
+        "Review the function-level assessment.".to_owned()
     }
 }
 
