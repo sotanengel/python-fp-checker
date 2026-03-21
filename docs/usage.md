@@ -14,6 +14,12 @@ fp-checker check path/to/file.py
 fp-checker check path/to/project --format json
 ```
 
+SARIF:
+
+```bash
+fp-checker check path/to/project --format sarif
+```
+
 ルール限定:
 
 ```bash

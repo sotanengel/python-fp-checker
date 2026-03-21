@@ -7,6 +7,11 @@ repos:
       - id: check-yaml
   - repo: local
     hooks:
+      - id: fp-checker
+        name: fp-checker
+        entry: cargo run -p fp_checker_cli -- check . --format text
+        language: system
+        pass_filenames: false
       - id: cargo-fmt
         name: cargo fmt
         entry: cargo fmt --all
@@ -17,3 +22,15 @@ repos:
         entry: cargo clippy --all-targets -- -D warnings
         language: system
         pass_filenames: false
+      - id: cargo-test
+        name: cargo test
+        entry: cargo test
+        language: system
+        pass_filenames: false
+        stages: [manual]
+      - id: validate-report-schema
+        name: validate report schema
+        entry: .venv/bin/python tests/validate_report_schema.py
+        language: system
+        pass_filenames: false
+        stages: [manual]

@@ -8,6 +8,8 @@
 - `hidden_mutation`, `loop_side_effect`, `exception_control_flow` を追加
 - ルールエンジンを registry ベースへ整理
 - JSON 出力へ structured `fix_hint` を追加
+- SARIF 出力を追加
+- benchmark harness と pre-commit 強化を追加
 
 ## [0.1.0]
 

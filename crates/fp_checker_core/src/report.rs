@@ -1,6 +1,8 @@
 use crate::config::OutputFormat;
-use crate::model::{Diagnostic, Severity};
+use crate::model::{Diagnostic, FixHint, RuleId, Severity};
 use serde::Serialize;
+use serde_json::json;
+use std::collections::BTreeSet;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FileReport {
@@ -43,6 +45,7 @@ impl Report {
 pub fn render_report(report: &Report, format: OutputFormat) -> Result<String, serde_json::Error> {
     match format {
         OutputFormat::Json => serde_json::to_string_pretty(report),
+        OutputFormat::Sarif => serde_json::to_string_pretty(&build_sarif_report(report)),
         OutputFormat::Text => Ok(render_text(report)),
     }
 }
@@ -87,4 +90,149 @@ fn render_text(report: &Report) -> String {
     }
 
     lines.join("\n")
+}
+
+fn build_sarif_report(report: &Report) -> serde_json::Value {
+    let mut artifacts = BTreeSet::new();
+    let mut rules = BTreeSet::new();
+    let mut results = Vec::new();
+
+    for file in &report.files {
+        artifacts.insert(file.path.clone());
+        for diagnostic in &file.diagnostics {
+            artifacts.insert(diagnostic.path.clone());
+            rules.insert(diagnostic.rule_id);
+            results.push(build_sarif_result(diagnostic));
+        }
+    }
+
+    json!({
+        "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+        "version": "2.1.0",
+        "runs": [
+            {
+                "tool": {
+                    "driver": {
+                        "name": "fp-checker",
+                        "informationUri": "https://github.com/sotanengel/python-fp-checker",
+                        "rules": rules.into_iter().map(build_sarif_rule).collect::<Vec<_>>()
+                    }
+                },
+                "artifacts": artifacts.into_iter().map(|uri| {
+                    json!({
+                        "location": {
+                            "uri": uri
+                        }
+                    })
+                }).collect::<Vec<_>>(),
+                "results": results,
+                "properties": {
+                    "summary": {
+                        "files": report.summary.files,
+                        "checked_functions": report.summary.checked_functions,
+                        "ignored_functions": report.summary.ignored_functions,
+                        "diagnostics": report.summary.diagnostics
+                    }
+                }
+            }
+        ]
+    })
+}
+
+fn build_sarif_rule(rule_id: RuleId) -> serde_json::Value {
+    json!({
+        "id": rule_id.as_str(),
+        "name": rule_id.as_str(),
+        "shortDescription": {
+            "text": sarif_rule_description(rule_id)
+        },
+        "help": {
+            "text": sarif_rule_help(rule_id)
+        }
+    })
+}
+
+fn build_sarif_result(diagnostic: &Diagnostic) -> serde_json::Value {
+    json!({
+        "ruleId": diagnostic.rule_id.as_str(),
+        "level": sarif_level(diagnostic.severity),
+        "message": {
+            "text": diagnostic.message
+        },
+        "locations": [
+            {
+                "physicalLocation": {
+                    "artifactLocation": {
+                        "uri": diagnostic.path
+                    },
+                    "region": {
+                        "startLine": diagnostic.location.start.line,
+                        "startColumn": diagnostic.location.start.column,
+                        "endLine": diagnostic.location.end.as_ref().map_or(diagnostic.location.start.line, |end| end.line),
+                        "endColumn": diagnostic.location.end.as_ref().map_or(diagnostic.location.start.column, |end| end.column)
+                    }
+                }
+            }
+        ],
+        "properties": build_sarif_properties(diagnostic)
+    })
+}
+
+fn build_sarif_properties(diagnostic: &Diagnostic) -> serde_json::Value {
+    let fix_hint = diagnostic.fix_hint.as_ref().map(build_sarif_fix_hint);
+    json!({
+        "function": diagnostic.function,
+        "hint": diagnostic.hint,
+        "fix_hint": fix_hint
+    })
+}
+
+fn build_sarif_fix_hint(fix_hint: &FixHint) -> serde_json::Value {
+    json!({
+        "kind": fix_hint.kind,
+        "summary": fix_hint.summary,
+        "suggested_action": fix_hint.suggested_action
+    })
+}
+
+fn sarif_level(severity: Severity) -> &'static str {
+    match severity {
+        Severity::Error => "error",
+        Severity::Warning => "warning",
+        Severity::Info => "note",
+    }
+}
+
+fn sarif_rule_description(rule_id: RuleId) -> &'static str {
+    match rule_id {
+        RuleId::ParseError => "Python 構文エラーを報告します。",
+        RuleId::MutableGlobalState => "可変グローバル状態の参照や更新を検出します。",
+        RuleId::AssignmentOveruse => "代入の多い関数を検出します。",
+        RuleId::DirectIo => "直接 I/O 呼び出しを検出します。",
+        RuleId::NonDeterministicUse => "非決定的な呼び出しを検出します。",
+        RuleId::ExternalStateSideEffect => "外部状態への副作用を検出します。",
+        RuleId::MutableDefaultArgument => "ミュータブルなデフォルト引数を検出します。",
+        RuleId::DirectEffectfulCall => "副作用の強い直接呼び出しを検出します。",
+        RuleId::GlobalNonlocalUsage => "`global` / `nonlocal` を検出します。",
+        RuleId::HiddenMutation => "引数やローカル状態の hidden mutation を検出します。",
+        RuleId::LoopSideEffect => "ループ内の副作用を検出します。",
+        RuleId::ExceptionControlFlow => "例外ベースの制御フローを検出します。",
+    }
+}
+
+fn sarif_rule_help(rule_id: RuleId) -> &'static str {
+    match rule_id {
+        RuleId::ParseError => "構文エラーを修正してから再実行してください。",
+        RuleId::MutableGlobalState => "状態を引数と戻り値で明示的に受け渡してください。",
+        RuleId::AssignmentOveruse => "中間状態を減らし、小さな関数へ分割してください。",
+        RuleId::DirectIo => "I/O は関数境界へ分離してください。",
+        RuleId::NonDeterministicUse => "乱数や時刻は依存として注入してください。",
+        RuleId::ExternalStateSideEffect => "外部状態の変更ではなく新しい値を返してください。",
+        RuleId::MutableDefaultArgument => "None をデフォルトにして関数内で生成してください。",
+        RuleId::DirectEffectfulCall => "副作用呼び出しを抽象化して外から注入してください。",
+        RuleId::GlobalNonlocalUsage => "共有状態を避け、明示的な値受け渡しへ変換してください。",
+        RuleId::HiddenMutation => "破壊的変更を避け、新しいコレクションを返してください。",
+        RuleId::LoopSideEffect => "ループ内副作用を外へ移して集約してください。",
+        RuleId::ExceptionControlFlow => "例外ではなく明示的な分岐や結果型で表現してください。",
+    }
 }

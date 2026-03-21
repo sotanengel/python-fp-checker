@@ -16,7 +16,7 @@ exclude = ["tests/**/*.py"]
 
 ## 設定項目
 
-- `format`: `text` または `json`
+- `format`: `text`, `json`, `sarif`
 - `fail_on`: `info`, `warning`, `error`
 - `ignore_decorator_name`: 除外デコレータ名
 - `rules`: 有効化するルール ID の配列

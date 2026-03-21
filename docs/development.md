@@ -16,6 +16,12 @@ python3 -c "import fp_checker"
 .venv/bin/python tests/validate_report_schema.py
 ```
 
+ベンチマーク:
+
+```bash
+cargo bench -p fp_checker_core
+```
+
 サポート確認は GitHub Actions 上で Python `3.9` から `3.12` まで smoke test を実行します。
 
 ## Dev Container
@@ -33,6 +39,21 @@ python3 -c "import fp_checker"
 ## fixtures
 
 統合テスト用サンプルは `tests/fixtures/` にあります。
+
+## pre-commit
+
+通常フック:
+
+```bash
+pre-commit run --all-files
+```
+
+重いフック:
+
+```bash
+pre-commit run --hook-stage manual cargo-test
+pre-commit run --hook-stage manual validate-report-schema
+```
 
 ## リリース手順
 

@@ -11,6 +11,7 @@ use thiserror::Error;
 pub enum OutputFormat {
     Text,
     Json,
+    Sarif,
 }
 
 impl Default for OutputFormat {
@@ -26,6 +27,7 @@ impl FromStr for OutputFormat {
         match value {
             "text" => Ok(Self::Text),
             "json" => Ok(Self::Json),
+            "sarif" => Ok(Self::Sarif),
             _ => Err(format!("unsupported output format: {value}")),
         }
     }

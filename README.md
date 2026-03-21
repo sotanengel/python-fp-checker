@@ -1,6 +1,6 @@
 # fp-checker
 
-Python コードを解析し、関数型プログラミングのルールに反した関数を検査する Rust 製ツールです。CLI と Python API の両方を提供し、結果は text / JSON の両形式で出力できます。
+Python コードを解析し、関数型プログラミングのルールに反した関数を検査する Rust 製ツールです。CLI と Python API の両方を提供し、結果は text / JSON / SARIF の各形式で出力できます。
 
 ## どこを見れば何が分かるか
 
@@ -36,6 +36,8 @@ Python コードを解析し、関数型プログラミングのルールに反�
 - CI 上の Python smoke test: 3.9 / 3.10 / 3.11 / 3.12
 - JSON schema 検証: `tests/fixtures/report.schema.json`
 - リリース自動化: tag push で GitHub Release と PyPI publish
+- benchmark: `cargo bench -p fp_checker_core`
+- pre-commit: `.pre-commit-config.yaml`
 
 ## クイックスタート
 
@@ -47,6 +49,10 @@ cargo run -p fp_checker_cli -- check tests/fixtures/sample_project
 
 ```bash
 cargo run -p fp_checker_cli -- check tests/fixtures/sample_project --format json
+```
+
+```bash
+cargo run -p fp_checker_cli -- check tests/fixtures/sample_project --format sarif
 ```
 
 ### Python API

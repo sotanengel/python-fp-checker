@@ -23,7 +23,7 @@ enum Commands {
 #[derive(Debug, Args)]
 struct CheckArgs {
     path: PathBuf,
-    #[arg(long, value_parser = ["text", "json"])]
+    #[arg(long, value_parser = ["text", "json", "sarif"])]
     format: Option<String>,
     #[arg(long, value_delimiter = ',')]
     include: Vec<String>,

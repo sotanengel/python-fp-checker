@@ -85,3 +85,29 @@ fn json_report_matches_expected_shape() {
         .and_then(Value::as_str)
         .is_some());
 }
+
+#[test]
+fn sarif_report_matches_expected_shape() {
+    let source = "STATE = []\n\ndef f(items=[]):\n    print(items)\n    return STATE\n";
+    let report = check_code(source, "memory.py", &CheckerConfig::default());
+    let json = render_report(&report, OutputFormat::Sarif).unwrap();
+    let value: Value = serde_json::from_str(&json).unwrap();
+
+    assert_eq!(value.get("version").and_then(Value::as_str), Some("2.1.0"));
+    assert!(value.get("runs").and_then(Value::as_array).is_some());
+
+    let first_run = &value.get("runs").and_then(Value::as_array).unwrap()[0];
+    assert!(first_run
+        .get("tool")
+        .and_then(|tool| tool.get("driver"))
+        .and_then(Value::as_object)
+        .is_some());
+    assert!(first_run
+        .get("results")
+        .and_then(Value::as_array)
+        .is_some_and(|results| !results.is_empty()));
+    assert!(first_run
+        .get("artifacts")
+        .and_then(Value::as_array)
+        .is_some_and(|artifacts| !artifacts.is_empty()));
+}
