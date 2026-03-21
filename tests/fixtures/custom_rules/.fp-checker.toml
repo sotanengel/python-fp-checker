@@ -1,0 +1,28 @@
+format = "json"
+fail_on = "warning"
+rules = ["no_eval", "no_env_reads", "no_context_write"]
+include = ["src/**/*.py"]
+
+[[custom_rules]]
+id = "no_eval"
+target = "call"
+patterns = ["eval"]
+message = "危険な呼び出し `{match}` を禁止しています。"
+hint = "`{match}` をやめて、安全な parser へ置き換えてください。"
+
+[[custom_rules]]
+id = "no_env_reads"
+target = "name"
+match_type = "exact"
+patterns = ["os.environ"]
+message = "環境変数 `{match}` を直接参照しています。"
+severity = "error"
+hint = "環境変数は関数の外で読み取り、引数として渡してください。"
+
+[[custom_rules]]
+id = "no_context_write"
+target = "attribute_write"
+match_type = "prefix"
+patterns = ["ctx."]
+message = "コンテキスト `{match}` への直接代入を禁止しています。"
+hint = "更新結果を新しい値として返してください。"

@@ -26,6 +26,12 @@ fp-checker check path/to/project --format sarif
 fp-checker check . --rule mutable_global_state,direct_io
 ```
 
+custom rule 限定:
+
+```bash
+fp-checker check . --config .fp-checker.toml --rule no_eval,no_context_write
+```
+
 重大度しきい値:
 
 ```bash
@@ -48,3 +54,5 @@ import fp_checker
 
 print(fp_checker.available_rules())
 ```
+
+`check_path()` は設定ファイルの custom rule も解釈します。`format`, `fail_on`, `rule` などの引数を省略した場合は config 値をそのまま使います。

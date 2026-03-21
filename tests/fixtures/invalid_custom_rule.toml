@@ -1,0 +1,7 @@
+rules = ["direct_io"]
+
+[[custom_rules]]
+id = "direct_io"
+target = "call"
+patterns = ["eval"]
+message = "builtin rule id conflict"

@@ -95,20 +95,7 @@
       "properties": {
         "rule_id": {
           "type": "string",
-          "enum": [
-            "parse_error",
-            "mutable_global_state",
-            "assignment_overuse",
-            "direct_io",
-            "non_deterministic_use",
-            "external_state_side_effect",
-            "mutable_default_argument",
-            "direct_effectful_call",
-            "global_nonlocal_usage",
-            "hidden_mutation",
-            "loop_side_effect",
-            "exception_control_flow"
-          ]
+          "pattern": "^[a-z][a-z0-9_]*$"
         },
         "severity": {
           "type": "string",

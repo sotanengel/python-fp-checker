@@ -101,7 +101,7 @@ fn build_sarif_report(report: &Report) -> serde_json::Value {
         artifacts.insert(file.path.clone());
         for diagnostic in &file.diagnostics {
             artifacts.insert(diagnostic.path.clone());
-            rules.insert(diagnostic.rule_id);
+            rules.insert(diagnostic.rule_id.clone());
             results.push(build_sarif_result(diagnostic));
         }
     }
@@ -115,7 +115,7 @@ fn build_sarif_report(report: &Report) -> serde_json::Value {
                     "driver": {
                         "name": "fp-checker",
                         "informationUri": "https://github.com/sotanengel/python-fp-checker",
-                        "rules": rules.into_iter().map(build_sarif_rule).collect::<Vec<_>>()
+                        "rules": rules.iter().map(build_sarif_rule).collect::<Vec<_>>()
                     }
                 },
                 "artifacts": artifacts.into_iter().map(|uri| {
@@ -139,7 +139,7 @@ fn build_sarif_report(report: &Report) -> serde_json::Value {
     })
 }
 
-fn build_sarif_rule(rule_id: RuleId) -> serde_json::Value {
+fn build_sarif_rule(rule_id: &RuleId) -> serde_json::Value {
     json!({
         "id": rule_id.as_str(),
         "name": rule_id.as_str(),
@@ -203,36 +203,50 @@ fn sarif_level(severity: Severity) -> &'static str {
     }
 }
 
-fn sarif_rule_description(rule_id: RuleId) -> &'static str {
+fn sarif_rule_description(rule_id: &RuleId) -> String {
     match rule_id {
-        RuleId::ParseError => "Python 構文エラーを報告します。",
-        RuleId::MutableGlobalState => "可変グローバル状態の参照や更新を検出します。",
-        RuleId::AssignmentOveruse => "代入の多い関数を検出します。",
-        RuleId::DirectIo => "直接 I/O 呼び出しを検出します。",
-        RuleId::NonDeterministicUse => "非決定的な呼び出しを検出します。",
-        RuleId::ExternalStateSideEffect => "外部状態への副作用を検出します。",
-        RuleId::MutableDefaultArgument => "ミュータブルなデフォルト引数を検出します。",
-        RuleId::DirectEffectfulCall => "副作用の強い直接呼び出しを検出します。",
-        RuleId::GlobalNonlocalUsage => "`global` / `nonlocal` を検出します。",
-        RuleId::HiddenMutation => "引数やローカル状態の hidden mutation を検出します。",
-        RuleId::LoopSideEffect => "ループ内の副作用を検出します。",
-        RuleId::ExceptionControlFlow => "例外ベースの制御フローを検出します。",
+        RuleId::ParseError => "Python 構文エラーを報告します。".to_owned(),
+        RuleId::MutableGlobalState => "可変グローバル状態の参照や更新を検出します。".to_owned(),
+        RuleId::AssignmentOveruse => "代入の多い関数を検出します。".to_owned(),
+        RuleId::DirectIo => "直接 I/O 呼び出しを検出します。".to_owned(),
+        RuleId::NonDeterministicUse => "非決定的な呼び出しを検出します。".to_owned(),
+        RuleId::ExternalStateSideEffect => "外部状態への副作用を検出します。".to_owned(),
+        RuleId::MutableDefaultArgument => "ミュータブルなデフォルト引数を検出します。".to_owned(),
+        RuleId::DirectEffectfulCall => "副作用の強い直接呼び出しを検出します。".to_owned(),
+        RuleId::GlobalNonlocalUsage => "`global` / `nonlocal` を検出します。".to_owned(),
+        RuleId::HiddenMutation => "引数やローカル状態の hidden mutation を検出します。".to_owned(),
+        RuleId::LoopSideEffect => "ループ内の副作用を検出します。".to_owned(),
+        RuleId::ExceptionControlFlow => "例外ベースの制御フローを検出します。".to_owned(),
+        RuleId::Custom(id) => format!("カスタムルール `{id}` に一致する使用箇所を検出します。"),
     }
 }
 
-fn sarif_rule_help(rule_id: RuleId) -> &'static str {
+fn sarif_rule_help(rule_id: &RuleId) -> String {
     match rule_id {
-        RuleId::ParseError => "構文エラーを修正してから再実行してください。",
-        RuleId::MutableGlobalState => "状態を引数と戻り値で明示的に受け渡してください。",
-        RuleId::AssignmentOveruse => "中間状態を減らし、小さな関数へ分割してください。",
-        RuleId::DirectIo => "I/O は関数境界へ分離してください。",
-        RuleId::NonDeterministicUse => "乱数や時刻は依存として注入してください。",
-        RuleId::ExternalStateSideEffect => "外部状態の変更ではなく新しい値を返してください。",
-        RuleId::MutableDefaultArgument => "None をデフォルトにして関数内で生成してください。",
-        RuleId::DirectEffectfulCall => "副作用呼び出しを抽象化して外から注入してください。",
-        RuleId::GlobalNonlocalUsage => "共有状態を避け、明示的な値受け渡しへ変換してください。",
-        RuleId::HiddenMutation => "破壊的変更を避け、新しいコレクションを返してください。",
-        RuleId::LoopSideEffect => "ループ内副作用を外へ移して集約してください。",
-        RuleId::ExceptionControlFlow => "例外ではなく明示的な分岐や結果型で表現してください。",
+        RuleId::ParseError => "構文エラーを修正してから再実行してください。".to_owned(),
+        RuleId::MutableGlobalState => "状態を引数と戻り値で明示的に受け渡してください。".to_owned(),
+        RuleId::AssignmentOveruse => "中間状態を減らし、小さな関数へ分割してください。".to_owned(),
+        RuleId::DirectIo => "I/O は関数境界へ分離してください。".to_owned(),
+        RuleId::NonDeterministicUse => "乱数や時刻は依存として注入してください。".to_owned(),
+        RuleId::ExternalStateSideEffect => {
+            "外部状態の変更ではなく新しい値を返してください。".to_owned()
+        }
+        RuleId::MutableDefaultArgument => {
+            "None をデフォルトにして関数内で生成してください。".to_owned()
+        }
+        RuleId::DirectEffectfulCall => {
+            "副作用呼び出しを抽象化して外から注入してください。".to_owned()
+        }
+        RuleId::GlobalNonlocalUsage => {
+            "共有状態を避け、明示的な値受け渡しへ変換してください。".to_owned()
+        }
+        RuleId::HiddenMutation => {
+            "破壊的変更を避け、新しいコレクションを返してください。".to_owned()
+        }
+        RuleId::LoopSideEffect => "ループ内副作用を外へ移して集約してください。".to_owned(),
+        RuleId::ExceptionControlFlow => {
+            "例外ではなく明示的な分岐や結果型で表現してください。".to_owned()
+        }
+        RuleId::Custom(_) => "設定ファイルで定義した指摘内容に従って修正してください。".to_owned(),
     }
 }

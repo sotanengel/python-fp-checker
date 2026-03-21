@@ -1,5 +1,9 @@
-use fp_checker_core::{check_code, render_report, CheckerConfig, OutputFormat};
+use fp_checker_core::{
+    check_code, render_report, CheckerConfig, CustomRuleConfig, CustomRuleMatchType,
+    CustomRuleTarget, OutputFormat, RuleId, Severity,
+};
 use serde_json::Value;
+use std::collections::BTreeSet;
 
 #[test]
 fn text_report_contains_summary_and_diagnostics() {
@@ -110,4 +114,46 @@ fn sarif_report_matches_expected_shape() {
         .get("artifacts")
         .and_then(Value::as_array)
         .is_some_and(|artifacts| !artifacts.is_empty()));
+}
+
+#[test]
+fn sarif_report_includes_custom_rule_metadata() {
+    let config = CheckerConfig {
+        enabled_rules: Some(BTreeSet::from(["no_eval".parse::<RuleId>().unwrap()])),
+        custom_rules: vec![CustomRuleConfig {
+            id: "no_eval".parse::<RuleId>().unwrap(),
+            target: CustomRuleTarget::Call,
+            match_type: CustomRuleMatchType::default(),
+            patterns: vec!["eval".to_owned()],
+            message: "危険な呼び出し `{match}` を禁止しています。".to_owned(),
+            severity: Severity::Warning,
+            hint: Some("`{match}` を安全な parser へ置き換えてください。".to_owned()),
+            enabled: true,
+        }],
+        ..CheckerConfig::default()
+    };
+
+    let report = check_code(
+        "def f(expr):\n    return eval(expr)\n",
+        "memory.py",
+        &config,
+    );
+    let json = render_report(&report, OutputFormat::Sarif).unwrap();
+    let value: Value = serde_json::from_str(&json).unwrap();
+    let rules = value["runs"][0]["tool"]["driver"]["rules"]
+        .as_array()
+        .unwrap();
+
+    let custom_rule = rules
+        .iter()
+        .find(|rule| rule["id"].as_str() == Some("no_eval"))
+        .unwrap();
+
+    assert!(custom_rule["shortDescription"]["text"]
+        .as_str()
+        .is_some_and(|text| text.contains("カスタムルール `no_eval`")));
+    assert_eq!(
+        custom_rule["help"]["text"].as_str(),
+        Some("設定ファイルで定義した指摘内容に従って修正してください。")
+    );
 }

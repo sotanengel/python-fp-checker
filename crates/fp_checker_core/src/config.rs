@@ -42,6 +42,7 @@ pub struct CheckerConfig {
     pub enabled_rules: Option<BTreeSet<RuleId>>,
     pub ignore_decorator_name: String,
     pub base_dir: Option<PathBuf>,
+    pub custom_rules: Vec<CustomRuleConfig>,
 }
 
 impl Default for CheckerConfig {
@@ -60,16 +61,64 @@ impl Default for CheckerConfig {
             enabled_rules: None,
             ignore_decorator_name: "fp_ignore".to_owned(),
             base_dir: None,
+            custom_rules: Vec::new(),
         }
     }
 }
 
 impl CheckerConfig {
     #[must_use]
-    pub fn is_rule_enabled(&self, rule_id: RuleId) -> bool {
+    pub fn is_rule_enabled(&self, rule_id: &RuleId) -> bool {
         self.enabled_rules
             .as_ref()
-            .map_or(true, |enabled_rules| enabled_rules.contains(&rule_id))
+            .map_or(true, |enabled_rules| enabled_rules.contains(rule_id))
+    }
+
+    /// 設定の整合性を検証します。
+    ///
+    /// # Errors
+    ///
+    /// custom rule 定義や rule 選択に矛盾がある場合に返します。
+    pub fn validate(&self) -> Result<(), ConfigError> {
+        let builtins = RuleId::all().into_iter().collect::<BTreeSet<_>>();
+        let mut custom_rule_ids = BTreeSet::new();
+
+        for rule in &self.custom_rules {
+            if rule.patterns.is_empty() {
+                return Err(ConfigError::InvalidCustomRule(format!(
+                    "custom rule `{}` must define at least one pattern",
+                    rule.id
+                )));
+            }
+            if rule.message.trim().is_empty() {
+                return Err(ConfigError::InvalidCustomRule(format!(
+                    "custom rule `{}` must define a non-empty message",
+                    rule.id
+                )));
+            }
+            if !matches!(rule.id, RuleId::Custom(_)) {
+                return Err(ConfigError::InvalidCustomRule(format!(
+                    "custom rule id `{}` conflicts with a built-in rule id",
+                    rule.id
+                )));
+            }
+            if !custom_rule_ids.insert(rule.id.clone()) {
+                return Err(ConfigError::InvalidCustomRule(format!(
+                    "custom rule id `{}` is duplicated",
+                    rule.id
+                )));
+            }
+        }
+
+        if let Some(enabled_rules) = &self.enabled_rules {
+            for rule_id in enabled_rules {
+                if !builtins.contains(rule_id) && !custom_rule_ids.contains(rule_id) {
+                    return Err(ConfigError::InvalidRuleSelection(rule_id.to_string()));
+                }
+            }
+        }
+
+        Ok(())
     }
 
     /// 部分設定を現在の設定へマージします。
@@ -94,6 +143,9 @@ impl CheckerConfig {
                 .ignore_decorator_name
                 .unwrap_or_else(|| self.ignore_decorator_name.clone()),
             base_dir: self.base_dir.clone(),
+            custom_rules: other
+                .custom_rules
+                .unwrap_or_else(|| self.custom_rules.clone()),
         }
     }
 }
@@ -104,6 +156,54 @@ pub enum ConfigError {
     Io(#[from] std::io::Error),
     #[error("failed to parse config file: {0}")]
     Parse(#[from] toml::de::Error),
+    #[error("invalid custom rule: {0}")]
+    InvalidCustomRule(String),
+    #[error("unknown rule selection: {0}")]
+    InvalidRuleSelection(String),
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CustomRuleTarget {
+    Call,
+    Name,
+    AttributeWrite,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum CustomRuleMatchType {
+    Exact,
+    Prefix,
+    Suffix,
+    Contains,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct CustomRuleConfig {
+    pub id: RuleId,
+    pub target: CustomRuleTarget,
+    #[serde(default)]
+    pub match_type: CustomRuleMatchType,
+    pub patterns: Vec<String>,
+    pub message: String,
+    #[serde(default)]
+    pub severity: Severity,
+    #[serde(default)]
+    pub hint: Option<String>,
+    #[serde(default = "default_custom_rule_enabled")]
+    pub enabled: bool,
+}
+
+impl Default for CustomRuleMatchType {
+    fn default() -> Self {
+        Self::Exact
+    }
+}
+
+fn default_custom_rule_enabled() -> bool {
+    true
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -115,6 +215,7 @@ pub struct PartialCheckerConfig {
     pub exclude: Option<Vec<String>>,
     pub rules: Option<Vec<RuleId>>,
     pub ignore_decorator_name: Option<String>,
+    pub custom_rules: Option<Vec<CustomRuleConfig>>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -162,6 +263,7 @@ pub fn load_config_from_path(path: impl AsRef<Path>) -> Result<CheckerConfig, Co
 
     let mut config = CheckerConfig::default().merge(partial);
     config.base_dir = path.parent().map(Path::to_path_buf);
+    config.validate()?;
     Ok(config)
 }
 

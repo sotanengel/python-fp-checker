@@ -7,7 +7,8 @@ mod rules;
 
 pub use checker::{check_code, check_path, CheckerError};
 pub use config::{
-    discover_config, load_config_from_path, CheckerConfig, ConfigError, OutputFormat,
+    discover_config, load_config_from_path, CheckerConfig, ConfigError, CustomRuleConfig,
+    CustomRuleMatchType, CustomRuleTarget, OutputFormat,
 };
 pub use model::{
     Diagnostic, FixHint, FixKind, FunctionDef, IgnoreDirective, Module, Parameter, ParameterKind,

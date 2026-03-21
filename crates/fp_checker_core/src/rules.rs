@@ -1,4 +1,4 @@
-use crate::config::CheckerConfig;
+use crate::config::{CheckerConfig, CustomRuleConfig, CustomRuleMatchType, CustomRuleTarget};
 use crate::model::{
     Diagnostic, Expression, ExpressionKind, FixHint, FixKind, FunctionDef, Module, RuleId,
     Severity, Statement, StatementKind,
@@ -19,10 +19,11 @@ pub fn run_rules(
 ) -> Vec<Diagnostic> {
     let mut diagnostics = Vec::new();
     for rule in registered_rule_factories().iter().map(|factory| factory()) {
-        if config.is_rule_enabled(rule.id()) {
+        if config.is_rule_enabled(&rule.id()) {
             diagnostics.extend(rule.check(module, function));
         }
     }
+    diagnostics.extend(run_custom_rules(function, config));
     diagnostics
 }
 
@@ -488,7 +489,7 @@ fn build_diagnostic(
     message: impl Into<String>,
     hint: Option<String>,
 ) -> Diagnostic {
-    let fix_hint = build_fix_hint(rule_id, hint.as_deref());
+    let fix_hint = build_fix_hint(&rule_id, hint.as_deref());
     Diagnostic::new(
         rule_id,
         Severity::Warning,
@@ -500,7 +501,7 @@ fn build_diagnostic(
     )
 }
 
-fn build_fix_hint(rule_id: RuleId, hint: Option<&str>) -> Option<FixHint> {
+fn build_fix_hint(rule_id: &RuleId, hint: Option<&str>) -> Option<FixHint> {
     let suggested_action = hint?.to_owned();
     let (kind, summary) = match rule_id {
         RuleId::ParseError => (FixKind::ManualReview, "構文エラーを解消してください。"),
@@ -540,6 +541,10 @@ fn build_fix_hint(rule_id: RuleId, hint: Option<&str>) -> Option<FixHint> {
             FixKind::ReturnNewValue,
             "中間状態を減らし、小さな純関数へ分割してください。",
         ),
+        RuleId::Custom(_) => (
+            FixKind::ManualReview,
+            "カスタムルールの指摘内容を確認してください。",
+        ),
     };
 
     Some(FixHint {
@@ -547,6 +552,158 @@ fn build_fix_hint(rule_id: RuleId, hint: Option<&str>) -> Option<FixHint> {
         summary: summary.to_owned(),
         suggested_action,
     })
+}
+
+fn run_custom_rules(function: &FunctionDef, config: &CheckerConfig) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+
+    for rule in &config.custom_rules {
+        if !rule.enabled || !config.is_rule_enabled(&rule.id) {
+            continue;
+        }
+        diagnostics.extend(run_custom_rule(function, rule));
+    }
+
+    diagnostics
+}
+
+fn run_custom_rule(function: &FunctionDef, rule: &CustomRuleConfig) -> Vec<Diagnostic> {
+    let mut diagnostics = Vec::new();
+    let mut seen = BTreeSet::new();
+
+    walk_function(function, &mut |statement, expression| match rule.target {
+        CustomRuleTarget::Call => {
+            let Some(expression) = expression else {
+                return;
+            };
+            let Some(path) = as_call(expression) else {
+                return;
+            };
+            if matches_custom_rule(rule, &path)
+                && seen.insert((
+                    rule.id.as_str().to_owned(),
+                    expression.location.start.line,
+                    expression.location.start.column,
+                    path.clone(),
+                ))
+            {
+                diagnostics.push(build_custom_diagnostic(
+                    rule,
+                    function,
+                    expression.location.clone(),
+                    &path,
+                ));
+            }
+        }
+        CustomRuleTarget::Name => {
+            let Some(expression) = expression else {
+                return;
+            };
+            if !matches!(
+                expression.kind,
+                ExpressionKind::Name { .. } | ExpressionKind::Attribute { .. }
+            ) {
+                return;
+            }
+            let Some(path) = expression.path() else {
+                return;
+            };
+            if matches_custom_rule(rule, &path)
+                && seen.insert((
+                    rule.id.as_str().to_owned(),
+                    expression.location.start.line,
+                    expression.location.start.column,
+                    path.clone(),
+                ))
+            {
+                diagnostics.push(build_custom_diagnostic(
+                    rule,
+                    function,
+                    expression.location.clone(),
+                    &path,
+                ));
+            }
+        }
+        CustomRuleTarget::AttributeWrite => {
+            let Some(statement) = statement else {
+                return;
+            };
+            let StatementKind::Assign { targets, .. } = &statement.kind else {
+                return;
+            };
+
+            for target in targets {
+                if !matches!(
+                    target.kind,
+                    ExpressionKind::Attribute { .. } | ExpressionKind::Subscript { .. }
+                ) {
+                    continue;
+                }
+                let candidate = target
+                    .path()
+                    .or_else(|| target.base_name())
+                    .unwrap_or_else(|| "<unknown>".to_owned());
+                if matches_custom_rule(rule, &candidate)
+                    && seen.insert((
+                        rule.id.as_str().to_owned(),
+                        target.location.start.line,
+                        target.location.start.column,
+                        candidate.clone(),
+                    ))
+                {
+                    diagnostics.push(build_custom_diagnostic(
+                        rule,
+                        function,
+                        target.location.clone(),
+                        &candidate,
+                    ));
+                }
+            }
+        }
+    });
+
+    diagnostics
+}
+
+fn build_custom_diagnostic(
+    rule: &CustomRuleConfig,
+    function: &FunctionDef,
+    location: crate::model::SourceSpan,
+    matched: &str,
+) -> Diagnostic {
+    let message = render_custom_text(&rule.message, matched);
+    let hint = rule
+        .hint
+        .as_ref()
+        .map(|hint| render_custom_text(hint, matched));
+    let fix_hint = hint.as_ref().map(|hint| FixHint {
+        kind: FixKind::ManualReview,
+        summary: format!("カスタムルール `{}` の指摘を確認してください。", rule.id),
+        suggested_action: hint.clone(),
+    });
+
+    Diagnostic::new(
+        rule.id.clone(),
+        rule.severity,
+        message,
+        Some(function.qualified_name.clone()),
+        location,
+        hint,
+        fix_hint,
+    )
+}
+
+fn matches_custom_rule(rule: &CustomRuleConfig, candidate: &str) -> bool {
+    rule.patterns.iter().any(|pattern| match rule.match_type {
+        CustomRuleMatchType::Exact => candidate == pattern,
+        CustomRuleMatchType::Prefix => candidate.starts_with(pattern),
+        CustomRuleMatchType::Suffix => candidate.ends_with(pattern),
+        CustomRuleMatchType::Contains => candidate.contains(pattern),
+    })
+}
+
+fn render_custom_text(template: &str, matched: &str) -> String {
+    template.replace("{match}", matched)
 }
 
 fn walk_function(

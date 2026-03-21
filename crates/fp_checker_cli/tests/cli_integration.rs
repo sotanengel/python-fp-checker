@@ -62,3 +62,24 @@ fn cli_format_argument_overrides_config_file_value() {
         .stdout(predicate::str::contains("\"files\": 1"))
         .stdout(predicate::str::contains("fp-checker report").not());
 }
+
+#[test]
+fn cli_can_select_custom_rule_defined_in_config() {
+    let mut command = Command::cargo_bin("fp-checker").unwrap();
+    command
+        .arg("check")
+        .arg(fixture_path("custom_rules"))
+        .arg("--config")
+        .arg(fixture_path("custom_rules/.fp-checker.toml"))
+        .arg("--format")
+        .arg("json")
+        .arg("--rule")
+        .arg("no_eval");
+
+    command
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("\"rule_id\": \"no_eval\""))
+        .stdout(predicate::str::contains("\"rule_id\": \"no_env_reads\"").not())
+        .stdout(predicate::str::contains("\"rule_id\": \"no_context_write\"").not());
+}

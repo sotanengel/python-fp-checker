@@ -1,6 +1,6 @@
 # fp-checker
 
-Python コードを解析し、関数型プログラミングのルールに反した関数を検査する Rust 製ツールです。CLI と Python API の両方を提供し、結果は text / JSON / SARIF の各形式で出力できます。
+Python コードを解析し、関数型プログラミングのルールに反した関数を検査する Rust 製ツールです。CLI と Python API の両方を提供し、結果は text / JSON / SARIF の各形式で出力できます。組み込みルールに加えて、設定ファイルだけで custom rule を追加できます。
 
 ## どこを見れば何が分かるか
 
@@ -29,10 +29,11 @@ Python コードを解析し、関数型プログラミングのルールに反�
   - hidden mutation
   - loop 内副作用
   - 例外制御フロー
-- 出力形式: text / JSON
+- 出力形式: text / JSON / SARIF
 - AI 向けの structured `fix_hint` を JSON に含める
 - CLI / Python API / `pyproject.toml` 設定対応
 - 設定スキーマ: unknown key を reject する strict TOML
+- config 駆動の custom rule: `call` / `name` / `attribute_write`
 - CI 上の Python smoke test: 3.9 / 3.10 / 3.11 / 3.12
 - JSON schema 検証: `tests/fixtures/report.schema.json`
 - リリース自動化: tag push で GitHub Release と PyPI publish

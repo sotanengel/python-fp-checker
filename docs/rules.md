@@ -47,3 +47,13 @@
 ## `parse_error`
 
 構文エラーを Diagnostic として返します。プロセスはクラッシュしません。
+
+## custom rules
+
+設定ファイルの `custom_rules` で、組み込みルール以外の軽量ルールを追加できます。
+
+- `target = "call"`: `eval`, `subprocess.run`, `requests.get` のような呼び出し名を検査
+- `target = "name"`: `os.environ`, `settings.DEBUG` のような名前参照を検査
+- `target = "attribute_write"`: `ctx.user`, `state.value` のような属性代入を検査
+
+`message` と `hint` では `{match}` を使って一致文字列を埋め込めます。

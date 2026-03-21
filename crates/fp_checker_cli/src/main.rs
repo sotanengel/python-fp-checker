@@ -98,5 +98,7 @@ fn build_config(args: &CheckArgs) -> Result<CheckerConfig> {
             .clone_from(ignore_decorator_name);
     }
 
+    config.validate().map_err(anyhow::Error::msg)?;
+
     Ok(config)
 }

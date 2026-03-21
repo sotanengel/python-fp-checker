@@ -30,7 +30,11 @@ def active(items=[]):
     let rule_ids = report
         .files
         .iter()
-        .flat_map(|file| file.diagnostics.iter().map(|diagnostic| diagnostic.rule_id))
+        .flat_map(|file| {
+            file.diagnostics
+                .iter()
+                .map(|diagnostic| diagnostic.rule_id.clone())
+        })
         .collect::<BTreeSet<_>>();
 
     assert!(rule_ids.contains(&RuleId::MutableDefaultArgument));
@@ -53,6 +57,6 @@ fn check_code_reports_parse_error_as_diagnostic() {
 fn load_config_from_pyproject_reads_tool_section() {
     let config = load_config_from_path(fixture_path("sample_project/pyproject.toml")).unwrap();
     assert_eq!(config.ignore_decorator_name, "fp_ignore");
-    assert!(config.is_rule_enabled(RuleId::MutableGlobalState));
-    assert!(!config.is_rule_enabled(RuleId::DirectIo));
+    assert!(config.is_rule_enabled(&RuleId::MutableGlobalState));
+    assert!(!config.is_rule_enabled(&RuleId::DirectIo));
 }

@@ -10,6 +10,7 @@
 - JSON 出力へ structured `fix_hint` を追加
 - SARIF 出力を追加
 - benchmark harness と pre-commit 強化を追加
+- config 駆動の custom rule 機構を追加
 
 ## [0.1.0]
 

@@ -139,6 +139,9 @@ fn build_config(target_path: &PathBuf, options: PythonPathOptions<'_>) -> PyResu
     if let Some(ignore_decorator_name) = options.ignore_decorator_name {
         checker_config.ignore_decorator_name = ignore_decorator_name;
     }
+    checker_config
+        .validate()
+        .map_err(|error| to_value_error(&error))?;
     Ok(checker_config)
 }
 

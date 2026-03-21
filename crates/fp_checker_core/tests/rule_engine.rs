@@ -1,9 +1,9 @@
 use fp_checker_core::{check_code, CheckerConfig, RuleId};
 use std::collections::BTreeSet;
 
-fn run_rule(rule_id: RuleId, source: &str) -> Vec<fp_checker_core::Diagnostic> {
+fn run_rule(rule_id: &RuleId, source: &str) -> Vec<fp_checker_core::Diagnostic> {
     let config = CheckerConfig {
-        enabled_rules: Some(BTreeSet::from([rule_id])),
+        enabled_rules: Some(BTreeSet::from([rule_id.clone()])),
         ..CheckerConfig::default()
     };
     let report = check_code(source, "memory.py", &config);
@@ -11,14 +11,14 @@ fn run_rule(rule_id: RuleId, source: &str) -> Vec<fp_checker_core::Diagnostic> {
         .files
         .into_iter()
         .flat_map(|file| file.diagnostics)
-        .filter(|diagnostic| diagnostic.rule_id == rule_id)
+        .filter(|diagnostic| diagnostic.rule_id.as_str() == rule_id.as_str())
         .collect()
 }
 
 #[test]
 fn mutable_global_state_rule_detects_reference() {
     let diagnostics = run_rule(
-        RuleId::MutableGlobalState,
+        &RuleId::MutableGlobalState,
         "STATE = []\n\ndef f():\n    return STATE\n",
     );
     assert_eq!(diagnostics.len(), 1);
@@ -27,7 +27,7 @@ fn mutable_global_state_rule_detects_reference() {
 #[test]
 fn assignment_overuse_rule_detects_multiple_assignments() {
     let diagnostics = run_rule(
-        RuleId::AssignmentOveruse,
+        &RuleId::AssignmentOveruse,
         "def f(value):\n    a = value\n    b = a\n    c = b\n    d = c\n    return d\n",
     );
     assert_eq!(diagnostics.len(), 1);
@@ -36,7 +36,7 @@ fn assignment_overuse_rule_detects_multiple_assignments() {
 #[test]
 fn direct_io_rule_detects_print_and_open() {
     let diagnostics = run_rule(
-        RuleId::DirectIo,
+        &RuleId::DirectIo,
         "def f(path):\n    print(path)\n    return open(path)\n",
     );
     assert_eq!(diagnostics.len(), 2);
@@ -45,7 +45,7 @@ fn direct_io_rule_detects_print_and_open() {
 #[test]
 fn non_deterministic_rule_detects_random_and_time() {
     let diagnostics = run_rule(
-        RuleId::NonDeterministicUse,
+        &RuleId::NonDeterministicUse,
         "import random\nimport time\n\ndef f():\n    return random.random() + time.time()\n",
     );
     assert_eq!(diagnostics.len(), 2);
@@ -54,7 +54,7 @@ fn non_deterministic_rule_detects_random_and_time() {
 #[test]
 fn external_state_side_effect_rule_detects_attribute_write() {
     let diagnostics = run_rule(
-        RuleId::ExternalStateSideEffect,
+        &RuleId::ExternalStateSideEffect,
         "def f(obj):\n    obj.value = 1\n    obj.save()\n    return obj\n",
     );
     assert!(diagnostics.len() >= 2);
@@ -63,7 +63,7 @@ fn external_state_side_effect_rule_detects_attribute_write() {
 #[test]
 fn mutable_default_argument_rule_detects_mutable_defaults() {
     let diagnostics = run_rule(
-        RuleId::MutableDefaultArgument,
+        &RuleId::MutableDefaultArgument,
         "def f(items=[], mapping={}):\n    return items, mapping\n",
     );
     assert_eq!(diagnostics.len(), 2);
@@ -72,7 +72,7 @@ fn mutable_default_argument_rule_detects_mutable_defaults() {
 #[test]
 fn direct_effectful_call_rule_detects_logging() {
     let diagnostics = run_rule(
-        RuleId::DirectEffectfulCall,
+        &RuleId::DirectEffectfulCall,
         "import logging\n\ndef f():\n    logging.info('hello')\n",
     );
     assert_eq!(diagnostics.len(), 1);
@@ -81,7 +81,7 @@ fn direct_effectful_call_rule_detects_logging() {
 #[test]
 fn global_nonlocal_rule_detects_global_and_nonlocal() {
     let diagnostics = run_rule(
-        RuleId::GlobalNonlocalUsage,
+        &RuleId::GlobalNonlocalUsage,
         "STATE = 0\n\ndef outer():\n    value = 0\n    def inner():\n        nonlocal value\n        global STATE\n        STATE = value\n    return inner\n",
     );
     assert_eq!(diagnostics.len(), 2);
@@ -90,7 +90,7 @@ fn global_nonlocal_rule_detects_global_and_nonlocal() {
 #[test]
 fn hidden_mutation_rule_detects_mutating_parameter_call() {
     let diagnostics = run_rule(
-        RuleId::HiddenMutation,
+        &RuleId::HiddenMutation,
         "def f(items):\n    items.append(1)\n    return items\n",
     );
     assert_eq!(diagnostics.len(), 1);
@@ -99,7 +99,7 @@ fn hidden_mutation_rule_detects_mutating_parameter_call() {
 #[test]
 fn loop_side_effect_rule_detects_effectful_calls_inside_loop() {
     let diagnostics = run_rule(
-        RuleId::LoopSideEffect,
+        &RuleId::LoopSideEffect,
         "def f(items):\n    for item in items:\n        print(item)\n    return len(items)\n",
     );
     assert_eq!(diagnostics.len(), 1);
@@ -108,7 +108,7 @@ fn loop_side_effect_rule_detects_effectful_calls_inside_loop() {
 #[test]
 fn exception_control_flow_rule_detects_try_and_raise_usage() {
     let diagnostics = run_rule(
-        RuleId::ExceptionControlFlow,
+        &RuleId::ExceptionControlFlow,
         "def f(flag):\n    try:\n        if flag:\n            raise ValueError('x')\n    except ValueError:\n        return 1\n    return 0\n",
     );
     assert_eq!(diagnostics.len(), 1);

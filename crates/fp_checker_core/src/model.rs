@@ -1,4 +1,5 @@
-use serde::{Deserialize, Serialize};
+use serde::de::Error as DeError;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use std::fmt;
 use std::str::FromStr;
 
@@ -71,8 +72,7 @@ pub struct FixHint {
     pub suggested_action: String,
 }
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq, Hash, PartialOrd, Ord)]
-#[serde(rename_all = "snake_case")]
+#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum RuleId {
     ParseError,
     MutableGlobalState,
@@ -86,6 +86,7 @@ pub enum RuleId {
     HiddenMutation,
     LoopSideEffect,
     ExceptionControlFlow,
+    Custom(String),
 }
 
 impl RuleId {
@@ -108,7 +109,7 @@ impl RuleId {
     }
 
     #[must_use]
-    pub const fn as_str(self) -> &'static str {
+    pub fn as_str(&self) -> &str {
         match self {
             Self::ParseError => "parse_error",
             Self::MutableGlobalState => "mutable_global_state",
@@ -122,7 +123,13 @@ impl RuleId {
             Self::HiddenMutation => "hidden_mutation",
             Self::LoopSideEffect => "loop_side_effect",
             Self::ExceptionControlFlow => "exception_control_flow",
+            Self::Custom(id) => id.as_str(),
         }
+    }
+
+    #[must_use]
+    pub fn is_builtin(&self) -> bool {
+        !matches!(self, Self::Custom(_))
     }
 }
 
@@ -136,11 +143,44 @@ impl FromStr for RuleId {
     type Err = String;
 
     fn from_str(value: &str) -> Result<Self, Self::Err> {
-        RuleId::all()
+        if let Some(rule_id) = RuleId::all()
             .into_iter()
             .find(|rule_id| rule_id.as_str() == value)
-            .ok_or_else(|| format!("unsupported rule id: {value}"))
+        {
+            return Ok(rule_id);
+        }
+
+        if is_valid_rule_id(value) {
+            Ok(Self::Custom(value.to_owned()))
+        } else {
+            Err(format!("unsupported rule id: {value}"))
+        }
     }
+}
+
+impl Serialize for RuleId {
+    fn serialize<S>(&self, serializer: S) -> Result<S::Ok, S::Error>
+    where
+        S: Serializer,
+    {
+        serializer.serialize_str(self.as_str())
+    }
+}
+
+impl<'de> Deserialize<'de> for RuleId {
+    fn deserialize<D>(deserializer: D) -> Result<Self, D::Error>
+    where
+        D: Deserializer<'de>,
+    {
+        let value = String::deserialize(deserializer)?;
+        Self::from_str(&value).map_err(D::Error::custom)
+    }
+}
+
+fn is_valid_rule_id(value: &str) -> bool {
+    let mut chars = value.chars();
+    matches!(chars.next(), Some(first) if first.is_ascii_lowercase())
+        && chars.all(|char| char.is_ascii_lowercase() || char.is_ascii_digit() || char == '_')
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
