@@ -205,62 +205,66 @@ fn sarif_level(severity: Severity) -> &'static str {
 
 fn sarif_rule_description(rule_id: &RuleId) -> String {
     match rule_id {
-        RuleId::ParseError => "Python 構文エラーを報告します。".to_owned(),
-        RuleId::MutableGlobalState => "可変グローバル状態の参照や更新を検出します。".to_owned(),
-        RuleId::AssignmentOveruse => "代入の多い関数を検出します。".to_owned(),
-        RuleId::DirectIo => "直接 I/O 呼び出しを検出します。".to_owned(),
-        RuleId::NonDeterministicUse => "非決定的な呼び出しを検出します。".to_owned(),
-        RuleId::ExternalStateSideEffect => "外部状態への副作用を検出します。".to_owned(),
-        RuleId::MutableDefaultArgument => "ミュータブルなデフォルト引数を検出します。".to_owned(),
-        RuleId::DirectEffectfulCall => "副作用の強い直接呼び出しを検出します。".to_owned(),
-        RuleId::GlobalNonlocalUsage => "`global` / `nonlocal` を検出します。".to_owned(),
-        RuleId::HiddenMutation => "引数やローカル状態の hidden mutation を検出します。".to_owned(),
-        RuleId::LoopSideEffect => "ループ内の副作用を検出します。".to_owned(),
-        RuleId::ExceptionControlFlow => "例外ベースの制御フローを検出します。".to_owned(),
+        RuleId::ParseError => "Reports Python syntax errors.".to_owned(),
+        RuleId::MutableGlobalState => "Detects reads and writes of mutable global state.".to_owned(),
+        RuleId::AssignmentOveruse => "Detects functions with too many assignments.".to_owned(),
+        RuleId::DirectIo => "Detects direct I/O calls.".to_owned(),
+        RuleId::NonDeterministicUse => "Detects non-deterministic calls.".to_owned(),
+        RuleId::ExternalStateSideEffect => "Detects side effects on external state.".to_owned(),
+        RuleId::MutableDefaultArgument => "Detects mutable default arguments.".to_owned(),
+        RuleId::DirectEffectfulCall => "Detects direct calls with strong side effects.".to_owned(),
+        RuleId::GlobalNonlocalUsage => "Detects `global` and `nonlocal` usage.".to_owned(),
+        RuleId::HiddenMutation => "Detects hidden mutation of parameters and local state.".to_owned(),
+        RuleId::LoopSideEffect => "Detects side effects inside loops.".to_owned(),
+        RuleId::ExceptionControlFlow => "Detects exception-based control flow.".to_owned(),
         RuleId::ClassMethodSideEffect => {
-            "クラスメソッド内での状態変更や副作用を検出します。".to_owned()
+            "Detects state changes and side effects inside class methods.".to_owned()
         }
         RuleId::ReferentialTransparencyBreak => {
-            "参照透過性を壊す暗黙依存や動的評価を検出します。".to_owned()
+            "Detects implicit dependencies and dynamic evaluation that break referential transparency.".to_owned()
         }
-        RuleId::DeprecatedApiUse => "非推奨 API の使用を検出します。".to_owned(),
-        RuleId::Custom(id) => format!("カスタムルール `{id}` に一致する使用箇所を検出します。"),
+        RuleId::DeprecatedApiUse => "Detects deprecated API usage.".to_owned(),
+        RuleId::Custom(id) => format!("Detects usages that match custom rule `{id}`."),
     }
 }
 
 fn sarif_rule_help(rule_id: &RuleId) -> String {
     match rule_id {
-        RuleId::ParseError => "構文エラーを修正してから再実行してください。".to_owned(),
-        RuleId::MutableGlobalState => "状態を引数と戻り値で明示的に受け渡してください。".to_owned(),
-        RuleId::AssignmentOveruse => "中間状態を減らし、小さな関数へ分割してください。".to_owned(),
-        RuleId::DirectIo => "I/O は関数境界へ分離してください。".to_owned(),
-        RuleId::NonDeterministicUse => "乱数や時刻は依存として注入してください。".to_owned(),
-        RuleId::ExternalStateSideEffect => {
-            "外部状態の変更ではなく新しい値を返してください。".to_owned()
+        RuleId::ParseError => "Fix the syntax error and run the checker again.".to_owned(),
+        RuleId::MutableGlobalState => {
+            "Pass state explicitly through arguments and return values.".to_owned()
         }
+        RuleId::AssignmentOveruse => {
+            "Reduce intermediate state and split the logic into smaller functions.".to_owned()
+        }
+        RuleId::DirectIo => "Move I/O to the function boundary.".to_owned(),
+        RuleId::NonDeterministicUse => {
+            "Inject time, randomness, and similar values as dependencies.".to_owned()
+        }
+        RuleId::ExternalStateSideEffect => "Return a new value instead of mutating external state.".to_owned(),
         RuleId::MutableDefaultArgument => {
-            "None をデフォルトにして関数内で生成してください。".to_owned()
+            "Use `None` as the default and create the value inside the function.".to_owned()
         }
         RuleId::DirectEffectfulCall => {
-            "副作用呼び出しを抽象化して外から注入してください。".to_owned()
+            "Abstract the effectful call and inject it from the outside.".to_owned()
         }
         RuleId::GlobalNonlocalUsage => {
-            "共有状態を避け、明示的な値受け渡しへ変換してください。".to_owned()
+            "Avoid shared state and convert it into explicit value passing.".to_owned()
         }
         RuleId::HiddenMutation => {
-            "破壊的変更を避け、新しいコレクションを返してください。".to_owned()
+            "Avoid in-place mutation and return a new collection.".to_owned()
         }
-        RuleId::LoopSideEffect => "ループ内副作用を外へ移して集約してください。".to_owned(),
+        RuleId::LoopSideEffect => "Move loop side effects outside the loop and aggregate them.".to_owned(),
         RuleId::ExceptionControlFlow => {
-            "例外ではなく明示的な分岐や結果型で表現してください。".to_owned()
+            "Use explicit branching or result values instead of exceptions.".to_owned()
         }
         RuleId::ClassMethodSideEffect => {
-            "メソッド内部で状態を直接更新せず、新しい値を返して外側で反映してください。".to_owned()
+            "Do not update object state directly inside the method; return a new value and apply it outside.".to_owned()
         }
         RuleId::ReferentialTransparencyBreak => {
-            "暗黙依存を引数または明示的な依存注入へ置き換えてください。".to_owned()
+            "Replace implicit dependencies with arguments or explicit dependency injection.".to_owned()
         }
-        RuleId::DeprecatedApiUse => "推奨される代替 API へ置き換えてください。".to_owned(),
-        RuleId::Custom(_) => "設定ファイルで定義した指摘内容に従って修正してください。".to_owned(),
+        RuleId::DeprecatedApiUse => "Replace it with a recommended alternative API.".to_owned(),
+        RuleId::Custom(_) => "Follow the guidance defined in the custom rule configuration.".to_owned(),
     }
 }

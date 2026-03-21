@@ -60,12 +60,13 @@ impl ParserAdapter for RustPythonParser {
                         error.to_string(),
                         None,
                         span,
-                        Some("構文エラーを解消してから再実行してください。".to_owned()),
+                        Some("Fix the syntax error and run the checker again.".to_owned()),
                         Some(FixHint {
                             kind: FixKind::ManualReview,
-                            summary: "構文エラーを修正してください。".to_owned(),
+                            summary: "Fix the syntax error.".to_owned(),
                             suggested_action:
-                                "Python 構文が正しい状態に直してから再実行してください。".to_owned(),
+                                "Correct the Python syntax before running the checker again."
+                                    .to_owned(),
                         }),
                     )],
                 }

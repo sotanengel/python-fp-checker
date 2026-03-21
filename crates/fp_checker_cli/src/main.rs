@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 #[derive(Debug, Parser)]
 #[command(name = "fp-checker")]
-#[command(about = "Python コードの関数型ルール違反を検査します")]
+#[command(about = "Check Python code for functional-programming-oriented rule violations")]
 #[command(
     after_help = "Examples:\n  fp-checker check src\n  fp-checker check src --format json\n  fp-checker check src --fail-on error\n  fp-checker check . --config .fp-checker.toml"
 )]

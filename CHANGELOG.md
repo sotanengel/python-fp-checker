@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.1.4]
+
+- Unified built-in diagnostics, hints, fix hints, and SARIF rule descriptions in English
+- Updated CLI help text to English for published binaries and wheels
+
 ## [0.1.3]
 
 - CLI help に examples を追加し、最初の実行コマンドが分かるように改善

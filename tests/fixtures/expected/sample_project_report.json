@@ -30,11 +30,11 @@
               "offset": 11
             }
           },
-          "hint": "構文エラーを解消してから再実行してください。",
+          "hint": "Fix the syntax error and run the checker again.",
           "fix_hint": {
             "kind": "manual_review",
-            "summary": "構文エラーを修正してください。",
-            "suggested_action": "Python 構文が正しい状態に直してから再実行してください。"
+            "summary": "Fix the syntax error.",
+            "suggested_action": "Correct the Python syntax before running the checker again."
           }
         }
       ]
@@ -47,7 +47,7 @@
         {
           "rule_id": "mutable_global_state",
           "severity": "warning",
-          "message": "可変なグローバル状態 `STATE` を参照しています。",
+          "message": "References mutable global state `STATE`.",
           "path": "tests/fixtures/sample_project/sample.py",
           "function": "uses_mutable_global",
           "location": {
@@ -63,17 +63,17 @@
               "offset": 200
             }
           },
-          "hint": "引数で値を受け取り、関数の外側で状態管理してください。",
+          "hint": "Pass the value in as an argument and manage state outside the function.",
           "fix_hint": {
             "kind": "return_new_value",
-            "summary": "状態更新を戻り値ベースへ変換してください。",
-            "suggested_action": "引数で値を受け取り、関数の外側で状態管理してください。"
+            "summary": "Convert state updates to a return-value-based flow.",
+            "suggested_action": "Pass the value in as an argument and manage state outside the function."
           }
         },
         {
           "rule_id": "mutable_global_state",
           "severity": "warning",
-          "message": "可変なグローバル状態 `STATE` を参照しています。",
+          "message": "References mutable global state `STATE`.",
           "path": "tests/fixtures/sample_project/sample.py",
           "function": "mutates_global",
           "location": {
@@ -89,17 +89,17 @@
               "offset": 258
             }
           },
-          "hint": "引数で値を受け取り、関数の外側で状態管理してください。",
+          "hint": "Pass the value in as an argument and manage state outside the function.",
           "fix_hint": {
             "kind": "return_new_value",
-            "summary": "状態更新を戻り値ベースへ変換してください。",
-            "suggested_action": "引数で値を受け取り、関数の外側で状態管理してください。"
+            "summary": "Convert state updates to a return-value-based flow.",
+            "suggested_action": "Pass the value in as an argument and manage state outside the function."
           }
         },
         {
           "rule_id": "mutable_default_argument",
           "severity": "warning",
-          "message": "引数 `items` がミュータブルなデフォルト値を持っています。",
+          "message": "Parameter `items` has a mutable default value.",
           "path": "tests/fixtures/sample_project/sample.py",
           "function": "external_state",
           "location": {
@@ -115,11 +115,11 @@
               "offset": 546
             }
           },
-          "hint": "`None` をデフォルトにし、関数内で新しい値を生成してください。",
+          "hint": "Use `None` as the default and create a new value inside the function.",
           "fix_hint": {
             "kind": "replace_mutable_default",
-            "summary": "ミュータブルなデフォルト値を置き換えてください。",
-            "suggested_action": "`None` をデフォルトにし、関数内で新しい値を生成してください。"
+            "summary": "Replace the mutable default value.",
+            "suggested_action": "Use `None` as the default and create a new value inside the function."
           }
         }
       ]

@@ -115,10 +115,8 @@ impl Rule for MutableGlobalStateRule {
                             RuleId::MutableGlobalState,
                             function,
                             expression.location.clone(),
-                            format!("可変なグローバル状態 `{base_name}` を参照しています。"),
-                            Some(
-                                "引数で値を受け取り、関数の外側で状態管理してください。".to_owned(),
-                            ),
+                            format!("References mutable global state `{base_name}`."),
+                            Some("Pass the value in as an argument and manage state outside the function.".to_owned()),
                         ));
                     }
                 }
@@ -136,8 +134,11 @@ impl Rule for MutableGlobalStateRule {
                                     RuleId::MutableGlobalState,
                                     function,
                                     target.location.clone(),
-                                    format!("可変なグローバル状態 `{base_name}` を更新しています。"),
-                                    Some("更新結果を戻り値として返し、呼び出し側で反映してください。".to_owned()),
+                                    format!("Updates mutable global state `{base_name}`."),
+                                    Some(
+                                        "Return the updated value and apply it at the call site."
+                                            .to_owned(),
+                                    ),
                                 ));
                             }
                         }
@@ -171,8 +172,13 @@ impl Rule for AssignmentOveruseRule {
                 RuleId::AssignmentOveruse,
                 function,
                 function.location.clone(),
-                format!("破壊的な代入が {assignment_count} 箇所あり、状態変化が多すぎます。"),
-                Some("中間状態を減らし、小さな純関数へ分割してください。".to_owned()),
+                format!(
+                    "Contains {assignment_count} assignments, which suggests excessive state changes."
+                ),
+                Some(
+                    "Reduce intermediate state and split the logic into smaller pure functions."
+                        .to_owned(),
+                ),
             )]
         } else {
             Vec::new()
@@ -196,9 +202,10 @@ impl Rule for DirectIoRule {
                     RuleId::DirectIo,
                     function,
                     expression.expect("expression exists").location.clone(),
-                    format!("I/O を直接実行する呼び出し `{call}` を検出しました。"),
+                    format!("Detected direct I/O call `{call}`."),
                     Some(
-                        "I/O は関数の外側へ分離し、必要な値だけを引数で渡してください。".to_owned(),
+                        "Move I/O outside the function and pass in only the required values."
+                            .to_owned(),
                     ),
                 ));
             }
@@ -223,8 +230,8 @@ impl Rule for NonDeterministicUseRule {
                     RuleId::NonDeterministicUse,
                     function,
                     expression.expect("expression exists").location.clone(),
-                    format!("非決定的な呼び出し `{call}` を検出しました。"),
-                    Some("時刻や乱数は引数として注入してください。".to_owned()),
+                    format!("Detected non-deterministic call `{call}`."),
+                    Some("Inject time, randomness, and similar values as arguments.".to_owned()),
                 ));
             }
         });
@@ -251,8 +258,8 @@ impl Rule for ExternalStateSideEffectRule {
                                 RuleId::ExternalStateSideEffect,
                                 function,
                                 target.location.clone(),
-                                "外部状態に対する代入を検出しました。".to_owned(),
-                                Some("新しい値を構築して戻り値で返してください。".to_owned()),
+                                "Detected assignment to external state.".to_owned(),
+                                Some("Construct a new value and return it instead.".to_owned()),
                             ));
                         }
                     }
@@ -265,10 +272,8 @@ impl Rule for ExternalStateSideEffectRule {
                         RuleId::ExternalStateSideEffect,
                         function,
                         expression.location.clone(),
-                        format!(
-                            "外部状態を変化させる可能性のある呼び出し `{call}` を検出しました。"
-                        ),
-                        Some("副作用を境界層へ押し出してください。".to_owned()),
+                        format!("Detected call `{call}` that may mutate external state."),
+                        Some("Push side effects to the boundary layer.".to_owned()),
                     ));
                 }
             }
@@ -297,11 +302,11 @@ impl Rule for MutableDefaultArgumentRule {
                             function,
                             parameter.location.clone(),
                             format!(
-                                "引数 `{}` がミュータブルなデフォルト値を持っています。",
+                                "Parameter `{}` has a mutable default value.",
                                 parameter.name
                             ),
                             Some(
-                                "`None` をデフォルトにし、関数内で新しい値を生成してください。"
+                                "Use `None` as the default and create a new value inside the function."
                                     .to_owned(),
                             ),
                         )
@@ -327,8 +332,8 @@ impl Rule for DirectEffectfulCallRule {
                     RuleId::DirectEffectfulCall,
                     function,
                     expression.expect("expression exists").location.clone(),
-                    format!("副作用を持つ呼び出し `{call}` を直接実行しています。"),
-                    Some("呼び出し自体を抽象化し、関数の外から注入してください。".to_owned()),
+                    format!("Directly invokes effectful call `{call}`."),
+                    Some("Abstract the call and inject it from outside the function.".to_owned()),
                 ));
             }
         });
@@ -350,15 +355,17 @@ impl Rule for GlobalNonlocalUsageRule {
                         RuleId::GlobalNonlocalUsage,
                         function,
                         statement.location.clone(),
-                        format!("`global` の使用を検出しました: {}", names.join(", ")),
-                        Some("状態は明示的に引数と戻り値で受け渡してください。".to_owned()),
+                        format!("Detected `global` usage: {}", names.join(", ")),
+                        Some(
+                            "Pass state explicitly through arguments and return values.".to_owned(),
+                        ),
                     )),
                     StatementKind::Nonlocal { names } => diagnostics.push(build_diagnostic(
                         RuleId::GlobalNonlocalUsage,
                         function,
                         statement.location.clone(),
-                        format!("`nonlocal` の使用を検出しました: {}", names.join(", ")),
-                        Some("外側の状態を捕捉せず、値を明示的に受け渡してください。".to_owned()),
+                        format!("Detected `nonlocal` usage: {}", names.join(", ")),
+                        Some("Avoid capturing outer state and pass values explicitly.".to_owned()),
                     )),
                     _ => {}
                 }
@@ -417,12 +424,9 @@ impl Rule for HiddenMutationRule {
                     function,
                     expression.location.clone(),
                     format!(
-                        "ローカル状態 `{base_name}` を破壊的に更新する呼び出し `{path}` を検出しました。"
+                        "Detected in-place mutation call `{path}` on local state `{base_name}`."
                     ),
-                    Some(
-                        "新しいコレクションを返す形へ変換し、破壊的変更を避けてください。"
-                            .to_owned(),
-                    ),
+                    Some("Return a new collection instead of mutating in place.".to_owned()),
                 ));
             }
         });
@@ -480,10 +484,8 @@ impl Rule for ExceptionControlFlowRule {
                 RuleId::ExceptionControlFlow,
                 function,
                 first_location.unwrap_or_else(|| function.location.clone()),
-                format!(
-                    "例外を制御フローとして利用しています (raise={raise_count}, except={handler_count})。"
-                ),
-                Some("結果型や明示的な分岐で失敗を表現してください。".to_owned()),
+                format!("Uses exceptions as control flow (raise={raise_count}, except={handler_count})."),
+                Some("Represent failure with explicit branching or result values.".to_owned()),
             )]
         } else {
             Vec::new()
@@ -521,10 +523,10 @@ impl Rule for ClassMethodSideEffectRule {
                                 function,
                                 target.location.clone(),
                                 format!(
-                                    "クラス `{class_name}` のメソッド内でインスタンス状態 `{target_path}` を更新しています。"
+                                    "Updates instance state `{target_path}` inside a method on class `{class_name}`."
                                 ),
                                 Some(
-                                    "オブジェクト内部を直接変更せず、新しい状態を返して外側で反映してください。"
+                                    "Do not mutate object internals directly; return new state and apply it outside the method."
                                         .to_owned(),
                                 ),
                             ));
@@ -551,10 +553,10 @@ impl Rule for ClassMethodSideEffectRule {
                     function,
                     expression.location.clone(),
                     format!(
-                        "クラス `{class_name}` のメソッド内でオブジェクト状態を変化させる呼び出し `{path}` を検出しました。"
+                        "Detected state-changing call `{path}` inside a method on class `{class_name}`."
                     ),
                     Some(
-                        "状態更新をメソッド内部へ閉じ込めず、新しい値を組み立てて返してください。"
+                        "Do not hide state updates inside the method; build and return a new value."
                             .to_owned(),
                     ),
                 ));
@@ -590,9 +592,7 @@ impl Rule for ReferentialTransparencyBreakRule {
                             RuleId::ReferentialTransparencyBreak,
                             function,
                             expression.location.clone(),
-                            format!(
-                                "参照透過性を壊す暗黙依存または動的評価 `{call}` を検出しました。"
-                            ),
+                            format!("Detected implicit dependency or dynamic evaluation `{call}` that breaks referential transparency."),
                             Some(hint.to_owned()),
                         ));
                     }
@@ -610,9 +610,9 @@ impl Rule for ReferentialTransparencyBreakRule {
                         RuleId::ReferentialTransparencyBreak,
                         function,
                         expression.location.clone(),
-                        format!("参照透過性を壊す暗黙参照 `{reference}` を検出しました。"),
+                        format!("Detected implicit reference `{reference}` that breaks referential transparency."),
                         Some(
-                            "環境やプロセス状態への依存は呼び出し側で解決し、必要な値だけを引数で受け取ってください。"
+                            "Resolve environment and process state at the call site, then pass only the required values as arguments."
                                 .to_owned(),
                         ),
                     ));
@@ -653,7 +653,7 @@ impl Rule for DeprecatedApiUseRule {
                     RuleId::DeprecatedApiUse,
                     function,
                     expression.location.clone(),
-                    format!("非推奨 API `{call}` を検出しました。"),
+                    format!("Detected deprecated API `{call}`."),
                     Some(replacement.to_owned()),
                 ));
             }
@@ -705,59 +705,56 @@ fn build_diagnostic_with_severity(
 fn build_fix_hint(rule_id: &RuleId, hint: Option<&str>) -> Option<FixHint> {
     let suggested_action = hint?.to_owned();
     let (kind, summary) = match rule_id {
-        RuleId::ParseError => (FixKind::ManualReview, "構文エラーを解消してください。"),
+        RuleId::ParseError => (FixKind::ManualReview, "Fix the syntax error."),
         RuleId::MutableGlobalState | RuleId::ExternalStateSideEffect => (
             FixKind::ReturnNewValue,
-            "状態更新を戻り値ベースへ変換してください。",
+            "Convert state updates to a return-value-based flow.",
         ),
         RuleId::DirectIo | RuleId::DirectEffectfulCall => (
             FixKind::ExtractEffectBoundary,
-            "副作用を関数の境界へ分離してください。",
+            "Move side effects to the function boundary.",
         ),
         RuleId::NonDeterministicUse => (
             FixKind::InjectDependency,
-            "非決定的な値は外から注入してください。",
+            "Inject non-deterministic values from outside.",
         ),
         RuleId::MutableDefaultArgument => (
             FixKind::ReplaceMutableDefault,
-            "ミュータブルなデフォルト値を置き換えてください。",
+            "Replace the mutable default value.",
         ),
         RuleId::GlobalNonlocalUsage => (
             FixKind::ReturnNewValue,
-            "暗黙的な共有状態を明示的な受け渡しへ変換してください。",
+            "Convert implicit shared state into explicit value passing.",
         ),
         RuleId::HiddenMutation => (
             FixKind::AvoidInPlaceMutation,
-            "破壊的変更を避けて新しい値を返してください。",
+            "Avoid in-place mutation and return a new value.",
         ),
         RuleId::LoopSideEffect => (
             FixKind::EliminateLoopEffect,
-            "ループ内副作用をループ外へ移動してください。",
+            "Move loop side effects outside the loop.",
         ),
         RuleId::ExceptionControlFlow => (
             FixKind::ReplaceExceptionFlow,
-            "例外ベースの分岐を明示的な条件分岐へ置き換えてください。",
+            "Replace exception-based branching with explicit branching.",
         ),
         RuleId::ClassMethodSideEffect => (
             FixKind::ReturnNewValue,
-            "オブジェクト内部状態の直接変更を避けてください。",
+            "Avoid direct mutation of object internals.",
         ),
         RuleId::ReferentialTransparencyBreak => (
             FixKind::InjectDependency,
-            "暗黙依存を引数または明示的な依存へ変換してください。",
+            "Convert implicit dependencies into arguments or explicit dependencies.",
         ),
         RuleId::DeprecatedApiUse => (
             FixKind::ManualReview,
-            "非推奨 API を推奨 API へ置き換えてください。",
+            "Replace the deprecated API with a recommended alternative.",
         ),
         RuleId::AssignmentOveruse => (
             FixKind::ReturnNewValue,
-            "中間状態を減らし、小さな純関数へ分割してください。",
+            "Reduce intermediate state and split the logic into smaller pure functions.",
         ),
-        RuleId::Custom(_) => (
-            FixKind::ManualReview,
-            "カスタムルールの指摘内容を確認してください。",
-        ),
+        RuleId::Custom(_) => (FixKind::ManualReview, "Review the custom rule finding."),
     };
 
     Some(FixHint {
@@ -891,7 +888,7 @@ fn build_custom_diagnostic(
         .map(|hint| render_custom_text(hint, matched));
     let fix_hint = hint.as_ref().map(|hint| FixHint {
         kind: FixKind::ManualReview,
-        summary: format!("カスタムルール `{}` の指摘を確認してください。", rule.id),
+        summary: format!("Review the finding for custom rule `{}`.", rule.id),
         suggested_action: hint.clone(),
     });
 
@@ -1258,13 +1255,14 @@ fn collect_loop_effectful_calls_in_statement(
                     severity_from_loop_weight(weight),
                     function,
                     target.location.clone(),
-                    format!("ループ内で外部状態への代入を行っています (weight={weight})。"),
+                    format!("Assigns to external state inside a loop (weight={weight})."),
                     Some(
-                        "ループの外で更新内容を集約し、最後に一度だけ反映してください。".to_owned(),
+                        "Aggregate updates outside the loop and apply them once at the end."
+                            .to_owned(),
                     ),
                     build_fix_hint(
                         &RuleId::LoopSideEffect,
-                        Some("ループの外で更新内容を集約し、最後に一度だけ反映してください。"),
+                        Some("Aggregate updates outside the loop and apply them once at the end."),
                     ),
                 ));
             }
@@ -1290,7 +1288,7 @@ fn collect_loop_effectful_calls_in_statement(
                 severity_from_loop_weight(weight),
                 function,
                 expression.location.clone(),
-                format!("ループ内で副作用呼び出し `{path}` を実行しています (weight={weight})。"),
+                format!("Executes effectful call `{path}` inside a loop (weight={weight})."),
                 Some(loop_effect_hint(weight).to_owned()),
                 build_fix_hint(&RuleId::LoopSideEffect, Some(loop_effect_hint(weight))),
             ));
@@ -1401,13 +1399,13 @@ fn is_class_state_mutation_call(path: &str) -> bool {
 fn referential_transparency_call_hint(path: &str) -> Option<&'static str> {
     match path {
         "eval" | "exec" | "compile" => {
-            Some("動的実行を避け、明示的な分岐または安全な parser を利用してください。")
+            Some("Avoid dynamic execution; use explicit branching or a safe parser instead.")
         }
         "globals" | "locals" | "vars" => {
-            Some("暗黙の名前空間に依存せず、必要な値を引数として受け取ってください。")
+            Some("Do not depend on implicit namespaces; accept the required values as arguments.")
         }
         "os.getenv" | "os.getenvb" | "os.getcwd" | "pathlib.Path.cwd" | "pathlib.Path.home" => {
-            Some("環境や作業ディレクトリへの依存は呼び出し側で解決し、値を注入してください。")
+            Some("Resolve environment and working-directory dependencies at the call site and inject the resulting values.")
         }
         _ => None,
     }
@@ -1433,21 +1431,19 @@ fn referential_transparency_reference_path(expression: &Expression) -> Option<St
 
 fn deprecated_api_replacement(path: &str) -> Option<&'static str> {
     match path {
-        "logging.warn" => Some("`logging.warning` を使用してください。"),
-        "locale.getdefaultlocale" => {
-            Some("必要な locale 情報は明示的に設定し、個別の locale API を利用してください。")
-        }
-        "datetime.datetime.utcnow" => {
-            Some("`datetime.datetime.now(datetime.UTC)` を使用してください。")
-        }
+        "logging.warn" => Some("Use `logging.warning` instead."),
+        "locale.getdefaultlocale" => Some(
+            "Set the required locale data explicitly and use the locale-specific APIs instead.",
+        ),
+        "datetime.datetime.utcnow" => Some("Use `datetime.datetime.now(datetime.UTC)` instead."),
         "datetime.datetime.utcfromtimestamp" => {
-            Some("`datetime.datetime.fromtimestamp(ts, datetime.UTC)` を使用してください。")
+            Some("Use `datetime.datetime.fromtimestamp(ts, datetime.UTC)` instead.")
         }
-        "threading.currentThread" => Some("`threading.current_thread()` を使用してください。"),
-        "threading.activeCount" => Some("`threading.active_count()` を使用してください。"),
+        "threading.currentThread" => Some("Use `threading.current_thread()` instead."),
+        "threading.activeCount" => Some("Use `threading.active_count()` instead."),
         "imp.load_module" | "imp.find_module" | "imp.find_loader" | "imp.reload"
-        | "imp.new_module" => Some("`importlib` ベースの API へ置き換えてください。"),
-        "cgi.escape" => Some("`html.escape` を使用してください。"),
+        | "imp.new_module" => Some("Replace it with an `importlib`-based API."),
+        "cgi.escape" => Some("Use `html.escape` instead."),
         _ => None,
     }
 }
@@ -1479,8 +1475,8 @@ fn severity_from_loop_weight(weight: usize) -> Severity {
 
 fn loop_effect_hint(weight: usize) -> &'static str {
     if weight >= 3 {
-        "高コストまたは多重ループ内の副作用はバッチ化し、ループ外へ移してください。"
+        "Batch high-cost effects or effects inside nested loops and move them outside the loop."
     } else {
-        "ループ本体は値の変換に集中させ、副作用は外側でまとめて処理してください。"
+        "Keep the loop focused on value transformation and handle side effects outside the loop."
     }
 }

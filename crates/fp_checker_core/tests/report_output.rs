@@ -151,9 +151,9 @@ fn sarif_report_includes_custom_rule_metadata() {
 
     assert!(custom_rule["shortDescription"]["text"]
         .as_str()
-        .is_some_and(|text| text.contains("カスタムルール `no_eval`")));
+        .is_some_and(|text| text.contains("custom rule `no_eval`")));
     assert_eq!(
         custom_rule["help"]["text"].as_str(),
-        Some("設定ファイルで定義した指摘内容に従って修正してください。")
+        Some("Follow the guidance defined in the custom rule configuration.")
     );
 }
