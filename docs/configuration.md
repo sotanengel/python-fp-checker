@@ -23,4 +23,6 @@ exclude = ["tests/**/*.py"]
 - `include`: 検査対象 glob
 - `exclude`: 除外対象 glob
 
+未定義キーは設定エラーとして拒否されます。設定ファイルの typo を silent ignore しないためです。
+
 CLI 引数が設定ファイルより優先されます。

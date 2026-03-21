@@ -28,6 +28,8 @@ jobs:
         run: cargo clippy --all-targets -- -D warnings
       - name: Cargo test
         run: cargo test
+      - name: Validate JSON report schema
+        run: python tests/validate_report_schema.py
       - name: Build wheel
         run: maturin build --manifest-path crates/fp_checker_py/Cargo.toml --release -o dist
       - name: Install wheel

@@ -1,6 +1,12 @@
 # Changelog
 
-## 0.1.0
+## [Unreleased]
+
+- 設定ファイルを strict schema に変更し、unknown key をエラー化
+- JSON report schema validation を追加
+- GitHub Release / PyPI publish の自動化を追加
+
+## [0.1.0]
 
 - Rust workspace を初期化
 - CLI / Python API を追加

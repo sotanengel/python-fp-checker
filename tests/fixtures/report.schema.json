@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.com/fp-checker/report.schema.json",
+  "title": "fp-checker report",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["summary", "files"],
+  "properties": {
+    "summary": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["files", "checked_functions", "ignored_functions", "diagnostics"],
+      "properties": {
+        "files": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "checked_functions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ignored_functions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "diagnostics": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "files": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fileReport"
+      }
+    }
+  },
+  "$defs": {
+    "sourceLocation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["line", "column", "offset"],
+      "properties": {
+        "line": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "column": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "sourceSpan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "start", "end"],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "start": {
+          "$ref": "#/$defs/sourceLocation"
+        },
+        "end": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/sourceLocation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "diagnostic": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "rule_id",
+        "severity",
+        "message",
+        "path",
+        "function",
+        "location",
+        "hint"
+      ],
+      "properties": {
+        "rule_id": {
+          "type": "string",
+          "enum": [
+            "parse_error",
+            "mutable_global_state",
+            "assignment_overuse",
+            "direct_io",
+            "non_deterministic_use",
+            "external_state_side_effect",
+            "mutable_default_argument",
+            "direct_effectful_call",
+            "global_nonlocal_usage"
+          ]
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warning", "error"]
+        },
+        "message": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "function": {
+          "type": ["string", "null"]
+        },
+        "location": {
+          "$ref": "#/$defs/sourceSpan"
+        },
+        "hint": {
+          "type": ["string", "null"]
+        }
+      }
+    },
+    "fileReport": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["path", "checked_functions", "ignored_functions", "diagnostics"],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "checked_functions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "ignored_functions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "diagnostics": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/diagnostic"
+          }
+        }
+      }
+    }
+  }
+}

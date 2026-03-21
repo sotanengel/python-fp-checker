@@ -7,6 +7,7 @@
 - `cargo fmt --check`
 - `cargo clippy --all-targets -- -D warnings`
 - `cargo test`
+- `tests/fixtures/report.schema.json` に対する JSON report schema validation
 - `maturin build`
 - wheel を `pip install` した上で Python import smoke test
 - Ubuntu 上で Python `3.9` から `3.12` の Python API smoke test
@@ -21,8 +22,16 @@
 
 ## リリース
 
-タグ push 時に `release.yml` で配布用 artifact を生成します。
+`release.yml` は以下を自動化します。
+
+- `v*` タグと `Cargo.toml` / `pyproject.toml` の version 整合確認
+- Linux / macOS / Windows wheel の生成
+- sdist の生成
+- GitHub Release の作成と artifact 添付
+- PyPI trusted publishing による配布
+
+PyPI 配布には GitHub Actions 環境 `pypi` と trusted publisher の事前設定が必要です。
 
 ## 依存更新
 
-Dependabot で Cargo / GitHub Actions / Python 開発依存を更新します。
+Dependabot で Cargo / GitHub Actions / Python 開発依存を週次更新し、reviewer を自動付与します。

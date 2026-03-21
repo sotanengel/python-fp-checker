@@ -41,3 +41,10 @@ fn merge_overrides_existing_values() {
         override_file.ignore_decorator_name
     );
 }
+
+#[test]
+fn config_loader_rejects_unknown_keys() {
+    let error = load_config_from_path(fixture_path("invalid_config.toml")).unwrap_err();
+
+    assert!(error.to_string().contains("unknown field `unknown_option`"));
+}

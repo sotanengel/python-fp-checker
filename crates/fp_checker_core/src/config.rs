@@ -1,12 +1,13 @@
 use crate::model::{RuleId, Severity};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use thiserror::Error;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
 pub enum OutputFormat {
     Text,
     Json,
@@ -71,39 +72,24 @@ impl CheckerConfig {
     ///
     /// # Errors
     ///
-    /// ルール ID、出力形式、重大度が不正な場合に返します。
-    pub fn merge(&self, other: PartialCheckerConfig) -> Result<Self, ConfigError> {
-        let enabled_rules = match other.rules {
-            Some(rule_names) => {
-                let mut parsed = BTreeSet::new();
-                for rule_name in rule_names {
-                    parsed.insert(RuleId::from_str(&rule_name).map_err(ConfigError::InvalidRule)?);
-                }
-                Some(parsed)
-            }
-            None => self.enabled_rules.clone(),
-        };
+    /// 不正な値は設定ファイル読み込み時に検出されるため、マージ時は既存設定を上書きするだけです。
+    #[must_use]
+    pub fn merge(&self, other: PartialCheckerConfig) -> Self {
+        let enabled_rules = other
+            .rules
+            .map(|rules| rules.into_iter().collect())
+            .or_else(|| self.enabled_rules.clone());
 
-        Ok(Self {
-            format: other
-                .format
-                .map(|value| OutputFormat::from_str(&value))
-                .transpose()
-                .map_err(ConfigError::InvalidFormat)?
-                .unwrap_or(self.format),
-            fail_on: other
-                .fail_on
-                .map(|value| Severity::from_str(&value))
-                .transpose()
-                .map_err(ConfigError::InvalidSeverity)?
-                .unwrap_or(self.fail_on),
+        Self {
+            format: other.format.unwrap_or(self.format),
+            fail_on: other.fail_on.unwrap_or(self.fail_on),
             include: other.include.unwrap_or_else(|| self.include.clone()),
             exclude: other.exclude.unwrap_or_else(|| self.exclude.clone()),
             enabled_rules,
             ignore_decorator_name: other
                 .ignore_decorator_name
                 .unwrap_or_else(|| self.ignore_decorator_name.clone()),
-        })
+        }
     }
 }
 
@@ -113,21 +99,16 @@ pub enum ConfigError {
     Io(#[from] std::io::Error),
     #[error("failed to parse config file: {0}")]
     Parse(#[from] toml::de::Error),
-    #[error("{0}")]
-    InvalidRule(String),
-    #[error("{0}")]
-    InvalidFormat(String),
-    #[error("{0}")]
-    InvalidSeverity(String),
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct PartialCheckerConfig {
-    pub format: Option<String>,
-    pub fail_on: Option<String>,
+    pub format: Option<OutputFormat>,
+    pub fail_on: Option<Severity>,
     pub include: Option<Vec<String>>,
     pub exclude: Option<Vec<String>>,
-    pub rules: Option<Vec<String>>,
+    pub rules: Option<Vec<RuleId>>,
     pub ignore_decorator_name: Option<String>,
 }
 
@@ -144,6 +125,7 @@ struct PyProjectTool {
 }
 
 #[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct DedicatedConfigFile {
     fp_checker: Option<PartialCheckerConfig>,
     #[serde(rename = "fp-checker")]
@@ -163,14 +145,17 @@ pub fn load_config_from_path(path: impl AsRef<Path>) -> Result<CheckerConfig, Co
         file.tool
             .and_then(|tool| tool.fp_checker.or(tool.fp_checker_dash))
             .unwrap_or_default()
-    } else if let Ok(config) = toml::from_str::<PartialCheckerConfig>(&content) {
-        config
     } else {
-        let file: DedicatedConfigFile = toml::from_str(&content)?;
-        file.fp_checker.or(file.fp_checker_dash).unwrap_or_default()
+        let raw_table: toml::Table = toml::from_str(&content)?;
+        if raw_table.contains_key("fp_checker") || raw_table.contains_key("fp-checker") {
+            let file: DedicatedConfigFile = toml::from_str(&content)?;
+            file.fp_checker.or(file.fp_checker_dash).unwrap_or_default()
+        } else {
+            toml::from_str::<PartialCheckerConfig>(&content)?
+        }
     };
 
-    CheckerConfig::default().merge(partial)
+    Ok(CheckerConfig::default().merge(partial))
 }
 
 pub fn discover_config(target: impl AsRef<Path>) -> Option<PathBuf> {
