@@ -1,5 +1,26 @@
 # fp-checker
 
+`fp-checker` is a Rust-powered checker for Python codebases that reports functions which violate functional-programming-oriented rules. It provides both a CLI and a Python API, and can output results in text, JSON, or SARIF. In addition to built-in rules, you can add custom rules through configuration only.
+
+## English Summary
+
+- What it does: checks Python functions for side effects, hidden mutation, non-determinism, deprecated APIs, and other patterns that make code less functional
+- Interfaces: CLI and Python API
+- Output formats: `text`, `json`, `sarif`
+- Extensibility: built-in rules plus config-driven custom rules
+- Package: `pip install fp-checker`
+
+## Where To Start
+
+- Feature overview: [docs/features.md](docs/features.md)
+- Rule reference: [docs/rules.md](docs/rules.md)
+- CLI / Python API usage: [docs/usage.md](docs/usage.md)
+- Configuration: [docs/configuration.md](docs/configuration.md)
+- Development setup: [docs/development.md](docs/development.md)
+- CI / security: [docs/quality-and-security.md](docs/quality-and-security.md)
+
+## 日本語
+
 Python コードを解析し、関数型プログラミングのルールに反した関数を検査する Rust 製ツールです。CLI と Python API の両方を提供し、結果は text / JSON / SARIF の各形式で出力できます。組み込みルールに加えて、設定ファイルだけで custom rule を追加できます。
 
 ## どこを見れば何が分かるか

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [0.1.1]
+
+- README を English-first の導線へ更新
+- PyPI 向け description / URLs / classifiers を英語で整備
+
+## [0.1.0]
+
 - 設定ファイルを strict schema に変更し、unknown key をエラー化
 - JSON report schema validation を追加
 - GitHub Release / PyPI publish の自動化を追加
@@ -13,9 +20,6 @@
 - config 駆動の custom rule 機構を追加
 - `class_method_side_effect`, `referential_transparency_break`, `deprecated_api_use` を追加
 - `loop_side_effect` に重み付けと severity 変更を追加
-
-## [0.1.0]
-
 - Rust workspace を初期化
 - CLI / Python API を追加
 - MVP ルールセットを実装
