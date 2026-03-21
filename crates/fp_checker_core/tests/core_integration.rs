@@ -54,6 +54,26 @@ fn check_code_reports_parse_error_as_diagnostic() {
 }
 
 #[test]
+fn check_code_normalizes_crlf_offsets_to_match_lf_reports() {
+    let lf_source = "STATE = []\n\ndef f(items=[]):\n    return STATE\n";
+    let crlf_source = lf_source.replace('\n', "\r\n");
+
+    let lf_report = check_code(lf_source, "memory.py", &CheckerConfig::default());
+    let crlf_report = check_code(&crlf_source, "memory.py", &CheckerConfig::default());
+
+    let lf_diagnostics = &lf_report.files[0].diagnostics;
+    let crlf_diagnostics = &crlf_report.files[0].diagnostics;
+
+    assert_eq!(lf_diagnostics.len(), crlf_diagnostics.len());
+
+    for (lf_diagnostic, crlf_diagnostic) in lf_diagnostics.iter().zip(crlf_diagnostics) {
+        assert_eq!(lf_diagnostic.rule_id, crlf_diagnostic.rule_id);
+        assert_eq!(lf_diagnostic.location.start, crlf_diagnostic.location.start);
+        assert_eq!(lf_diagnostic.location.end, crlf_diagnostic.location.end);
+    }
+}
+
+#[test]
 fn load_config_from_pyproject_reads_tool_section() {
     let config = load_config_from_path(fixture_path("sample_project/pyproject.toml")).unwrap();
     assert_eq!(config.ignore_decorator_name, "fp_ignore");

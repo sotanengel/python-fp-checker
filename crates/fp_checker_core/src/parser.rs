@@ -7,6 +7,7 @@ use crate::model::{
 use rustpython_parser::ast::{self, Constant, Ranged};
 use rustpython_parser::text_size::{TextRange, TextSize};
 use rustpython_parser::Parse;
+use std::borrow::Cow;
 use std::collections::BTreeSet;
 
 pub trait ParserAdapter {
@@ -24,6 +25,8 @@ pub struct RustPythonParser;
 
 impl ParserAdapter for RustPythonParser {
     fn parse_module(&self, source: &str, path: &str, ignore_decorator_name: &str) -> ParseOutcome {
+        let normalized_source = normalize_line_endings(source);
+        let source = normalized_source.as_ref();
         let line_index = LineIndex::new(source);
         match ast::Suite::parse(source, path) {
             Ok(suite) => {
@@ -72,6 +75,14 @@ impl ParserAdapter for RustPythonParser {
                 }
             }
         }
+    }
+}
+
+fn normalize_line_endings(source: &str) -> Cow<'_, str> {
+    if source.contains('\r') {
+        Cow::Owned(source.replace("\r\n", "\n").replace('\r', "\n"))
+    } else {
+        Cow::Borrowed(source)
     }
 }
 
