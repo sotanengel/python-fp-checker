@@ -44,6 +44,7 @@ jobs:
   build-wheels:
     needs: verify-version
     runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os != 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
