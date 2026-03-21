@@ -24,7 +24,7 @@ rustpython-parser = "=0.4.0"
 serde = { version = "=1.0.228", features = ["derive"] }
 serde_json = "=1.0.140"
 thiserror = "=2.0.18"
-toml = "=0.9.5"
+toml = "=1.0.7"
 walkdir = "=2.5.0"
 
 [workspace.lints.clippy]
