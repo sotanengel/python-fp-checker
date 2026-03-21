@@ -14,7 +14,7 @@ license = "MIT"
 
 [workspace.dependencies]
 anyhow = "=1.0.97"
-assert_cmd = "=2.0.16"
+assert_cmd = "=2.2.0"
 clap = { version = "=4.5.32", features = ["derive"] }
 criterion = "=0.5.1"
 globset = "=0.4.16"
