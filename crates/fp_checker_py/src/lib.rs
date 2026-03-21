@@ -8,8 +8,8 @@ use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 struct PythonPathOptions<'a> {
-    format: &'a str,
-    fail_on: &'a str,
+    format: Option<&'a str>,
+    fail_on: Option<&'a str>,
     include: Option<Vec<String>>,
     exclude: Option<Vec<String>>,
     rule: Option<Vec<String>>,
@@ -21,8 +21,8 @@ struct PythonPathOptions<'a> {
 #[allow(clippy::too_many_arguments)]
 #[pyo3(signature = (
     path,
-    format = "json",
-    fail_on = "warning",
+    format = None,
+    fail_on = None,
     include = None,
     exclude = None,
     rule = None,
@@ -31,8 +31,8 @@ struct PythonPathOptions<'a> {
 ))]
 fn check_path(
     path: &str,
-    format: &str,
-    fail_on: &str,
+    format: Option<&str>,
+    fail_on: Option<&str>,
     include: Option<Vec<String>>,
     exclude: Option<Vec<String>>,
     rule: Option<Vec<String>>,
@@ -117,14 +117,16 @@ fn build_config(target_path: &PathBuf, options: PythonPathOptions<'_>) -> PyResu
     } else {
         CheckerConfig::default()
     };
-    checker_config.format = options
-        .format
-        .parse::<OutputFormat>()
-        .map_err(|error| to_value_error(&error))?;
-    checker_config.fail_on = options
-        .fail_on
-        .parse::<Severity>()
-        .map_err(|error| to_value_error(&error))?;
+    if let Some(format) = options.format {
+        checker_config.format = format
+            .parse::<OutputFormat>()
+            .map_err(|error| to_value_error(&error))?;
+    }
+    if let Some(fail_on) = options.fail_on {
+        checker_config.fail_on = fail_on
+            .parse::<Severity>()
+            .map_err(|error| to_value_error(&error))?;
+    }
     if let Some(include) = options.include {
         checker_config.include = include;
     }

@@ -4,7 +4,7 @@ use crate::report::{FileReport, Report, Summary};
 use crate::rules::run_rules;
 use globset::{Glob, GlobSet, GlobSetBuilder};
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use thiserror::Error;
 use walkdir::WalkDir;
 
@@ -29,9 +29,9 @@ pub fn check_code(source: &str, virtual_path: &str, config: &CheckerConfig) -> R
 ///
 /// パス走査、ファイル読み込み、または glob 構築に失敗した場合に返します。
 pub fn check_path(path: impl AsRef<Path>, config: &CheckerConfig) -> Result<Report, CheckerError> {
-    let matcher = PathMatcher::new(config)?;
-    let parser = RustPythonParser;
     let path = path.as_ref();
+    let matcher = PathMatcher::new(config, path)?;
+    let parser = RustPythonParser;
     let mut file_reports = Vec::new();
 
     if path.is_file() {
@@ -136,30 +136,48 @@ fn build_report(mut files: Vec<FileReport>) -> Report {
 struct PathMatcher {
     include: Option<GlobSet>,
     exclude: GlobSet,
+    match_root: PathBuf,
 }
 
 impl PathMatcher {
-    fn new(config: &CheckerConfig) -> Result<Self, CheckerError> {
+    fn new(config: &CheckerConfig, target: &Path) -> Result<Self, CheckerError> {
         let include = if config.include.is_empty() {
             None
         } else {
             Some(build_globset(&config.include)?)
         };
         let exclude = build_globset(&config.exclude)?;
-        Ok(Self { include, exclude })
+        let match_root = config.base_dir.clone().unwrap_or_else(|| {
+            if target.is_dir() {
+                target.to_path_buf()
+            } else {
+                target
+                    .parent()
+                    .map_or_else(|| PathBuf::from("."), Path::to_path_buf)
+            }
+        });
+        Ok(Self {
+            include,
+            exclude,
+            match_root,
+        })
     }
 
     fn should_check(&self, path: &Path) -> bool {
-        let path = normalize_path(path);
-        Path::new(&path)
+        let absolute_path = normalize_path(path);
+        let relative_path = path.strip_prefix(&self.match_root).ok().map(normalize_path);
+        Path::new(&absolute_path)
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("py"))
-            && !self.exclude.is_match(&path)
-            && self
-                .include
-                .as_ref()
-                .map_or(true, |include| include.is_match(&path))
+            && !matches_globset(&self.exclude, &absolute_path, relative_path.as_deref())
+            && self.include.as_ref().map_or(true, |include| {
+                matches_globset(include, &absolute_path, relative_path.as_deref())
+            })
     }
+}
+
+fn matches_globset(globset: &GlobSet, absolute_path: &str, relative_path: Option<&str>) -> bool {
+    globset.is_match(absolute_path) || relative_path.is_some_and(|path| globset.is_match(path))
 }
 
 fn build_globset(patterns: &[String]) -> Result<GlobSet, CheckerError> {

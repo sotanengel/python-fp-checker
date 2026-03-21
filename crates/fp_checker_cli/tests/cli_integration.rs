@@ -59,5 +59,6 @@ fn cli_format_argument_overrides_config_file_value() {
         .assert()
         .code(0)
         .stdout(predicate::str::contains("\"summary\""))
+        .stdout(predicate::str::contains("\"files\": 1"))
         .stdout(predicate::str::contains("fp-checker report").not());
 }

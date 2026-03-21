@@ -1,5 +1,5 @@
 use fp_checker_core::{
-    discover_config, load_config_from_path, CheckerConfig, OutputFormat, RuleId,
+    check_path, discover_config, load_config_from_path, CheckerConfig, OutputFormat, RuleId,
 };
 use std::path::PathBuf;
 
@@ -47,4 +47,22 @@ fn config_loader_rejects_unknown_keys() {
     let error = load_config_from_path(fixture_path("invalid_config.toml")).unwrap_err();
 
     assert!(error.to_string().contains("unknown field `unknown_option`"));
+}
+
+#[test]
+fn include_patterns_are_resolved_from_config_base_dir_for_directory_targets() {
+    let config = load_config_from_path(fixture_path("standalone_config/.fp-checker.toml")).unwrap();
+    let report = check_path(fixture_path("standalone_config"), &config).unwrap();
+
+    assert_eq!(report.summary.files, 1);
+    assert_eq!(report.summary.checked_functions, 1);
+}
+
+#[test]
+fn include_patterns_are_resolved_from_config_base_dir_for_file_targets() {
+    let config = load_config_from_path(fixture_path("standalone_config/.fp-checker.toml")).unwrap();
+    let report = check_path(fixture_path("standalone_config/src/module/app.py"), &config).unwrap();
+
+    assert_eq!(report.summary.files, 1);
+    assert_eq!(report.summary.checked_functions, 1);
 }

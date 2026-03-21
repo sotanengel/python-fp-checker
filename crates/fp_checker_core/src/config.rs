@@ -39,6 +39,7 @@ pub struct CheckerConfig {
     pub exclude: Vec<String>,
     pub enabled_rules: Option<BTreeSet<RuleId>>,
     pub ignore_decorator_name: String,
+    pub base_dir: Option<PathBuf>,
 }
 
 impl Default for CheckerConfig {
@@ -56,6 +57,7 @@ impl Default for CheckerConfig {
             ],
             enabled_rules: None,
             ignore_decorator_name: "fp_ignore".to_owned(),
+            base_dir: None,
         }
     }
 }
@@ -89,6 +91,7 @@ impl CheckerConfig {
             ignore_decorator_name: other
                 .ignore_decorator_name
                 .unwrap_or_else(|| self.ignore_decorator_name.clone()),
+            base_dir: self.base_dir.clone(),
         }
     }
 }
@@ -155,7 +158,9 @@ pub fn load_config_from_path(path: impl AsRef<Path>) -> Result<CheckerConfig, Co
         }
     };
 
-    Ok(CheckerConfig::default().merge(partial))
+    let mut config = CheckerConfig::default().merge(partial);
+    config.base_dir = path.parent().map(Path::to_path_buf);
+    Ok(config)
 }
 
 pub fn discover_config(target: impl AsRef<Path>) -> Option<PathBuf> {
