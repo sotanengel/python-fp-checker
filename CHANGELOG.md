@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [0.1.5]
+
+- Raised the Rust MSRV to 1.94 and updated `clap` / `assert_cmd`
+- Raised the supported Python range to 3.12+ and updated CI to Python 3.12-3.14
+- Removed the temporary Dependabot ignore rules for `clap` and `assert_cmd`
+
 ## [0.1.4]
 
 - Unified built-in diagnostics, hints, fix hints, and SARIF rule descriptions in English

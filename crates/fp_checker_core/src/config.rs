@@ -6,18 +6,13 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 use thiserror::Error;
 
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum OutputFormat {
+    #[default]
     Text,
     Json,
     Sarif,
-}
-
-impl Default for OutputFormat {
-    fn default() -> Self {
-        Self::Text
-    }
 }
 
 impl FromStr for OutputFormat {
@@ -71,7 +66,7 @@ impl CheckerConfig {
     pub fn is_rule_enabled(&self, rule_id: &RuleId) -> bool {
         self.enabled_rules
             .as_ref()
-            .map_or(true, |enabled_rules| enabled_rules.contains(rule_id))
+            .is_none_or(|enabled_rules| enabled_rules.contains(rule_id))
     }
 
     /// 設定の整合性を検証します。
@@ -170,9 +165,10 @@ pub enum CustomRuleTarget {
     AttributeWrite,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum CustomRuleMatchType {
+    #[default]
     Exact,
     Prefix,
     Suffix,
@@ -194,12 +190,6 @@ pub struct CustomRuleConfig {
     pub hint: Option<String>,
     #[serde(default = "default_custom_rule_enabled")]
     pub enabled: bool,
-}
-
-impl Default for CustomRuleMatchType {
-    fn default() -> Self {
-        Self::Exact
-    }
 }
 
 fn default_custom_rule_enabled() -> bool {

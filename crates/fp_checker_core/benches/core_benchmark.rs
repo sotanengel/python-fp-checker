@@ -1,5 +1,6 @@
 use criterion::{black_box, criterion_group, criterion_main, Criterion};
 use fp_checker_core::{check_code, render_report, CheckerConfig, OutputFormat};
+use std::fmt::Write as _;
 use std::fs;
 use std::path::PathBuf;
 
@@ -16,9 +17,10 @@ fn sample_source() -> String {
 fn synthetic_large_source() -> String {
     let mut source = String::from("STATE = []\n\n");
     for index in 0..200 {
-        source.push_str(&format!(
+        let _ = write!(
+            source,
             "def f_{index}(items=[]):\n    for item in items:\n        print(item)\n    STATE.append({index})\n    return items\n\n"
-        ));
+        );
     }
     source
 }

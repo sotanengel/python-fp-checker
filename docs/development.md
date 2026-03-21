@@ -22,7 +22,7 @@ python3 -c "import fp_checker"
 cargo bench -p fp_checker_core
 ```
 
-サポート確認は GitHub Actions 上で Python `3.9` から `3.12` まで smoke test を実行します。
+サポート方針は Rust `1.94+` / Python `3.12+` です。GitHub Actions では Python `3.12` から `3.14` まで smoke test を実行します。
 
 ## Dev Container
 

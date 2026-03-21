@@ -58,7 +58,8 @@ Python コードを解析し、関数型プログラミングのルールに反�
 - CLI / Python API / `pyproject.toml` 設定対応
 - 設定スキーマ: unknown key を reject する strict TOML
 - config 駆動の custom rule: `call` / `name` / `attribute_write`
-- CI 上の Python smoke test: 3.9 / 3.10 / 3.11 / 3.12
+- サポート方針: Rust 1.94+, Python 3.12+
+- CI 上の Python smoke test: 3.12 / 3.13 / 3.14
 - JSON schema 検証: `tests/fixtures/report.schema.json`
 - リリース自動化: tag push で GitHub Release と PyPI publish
 - benchmark: `cargo bench -p fp_checker_core`

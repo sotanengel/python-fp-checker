@@ -4,19 +4,18 @@ build-backend = "maturin"
 
 [project]
 name = "fp-checker"
-version = "0.1.4"
+version = "0.1.5"
 description = "A Rust-powered checker for Python functions that violate functional-programming-oriented rules"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 license = { file = "LICENSE" }
 keywords = ["python", "functional-programming", "lint", "static-analysis"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.9",
-  "Programming Language :: Python :: 3.10",
-  "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Programming Language :: Rust",
   "Intended Audience :: Developers",
   "Topic :: Software Development :: Quality Assurance",

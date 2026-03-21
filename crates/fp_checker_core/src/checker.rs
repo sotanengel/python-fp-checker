@@ -51,10 +51,7 @@ pub fn check_path(path: impl AsRef<Path>, config: &CheckerConfig) -> Result<Repo
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
-                return Err(CheckerError::Io(std::io::Error::new(
-                    std::io::ErrorKind::Other,
-                    error.to_string(),
-                )))
+                return Err(CheckerError::Io(std::io::Error::other(error.to_string())));
             }
         };
         if entry.file_type().is_file() && matcher.should_check(entry.path()) {
@@ -170,7 +167,7 @@ impl PathMatcher {
             .extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case("py"))
             && !matches_globset(&self.exclude, &absolute_path, relative_path.as_deref())
-            && self.include.as_ref().map_or(true, |include| {
+            && self.include.as_ref().is_none_or(|include| {
                 matches_globset(include, &absolute_path, relative_path.as_deref())
             })
     }

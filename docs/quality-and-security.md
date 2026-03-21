@@ -10,7 +10,7 @@
 - `tests/fixtures/report.schema.json` に対する JSON report schema validation
 - `maturin build`
 - wheel を `pip install` した上で Python import smoke test
-- Ubuntu 上で Python `3.9` から `3.12` の Python API smoke test
+- Ubuntu 上で Python `3.12` から `3.14` の Python API smoke test
 - `cargo bench -p fp_checker_core --no-run` で benchmark harness のコンパイル確認が可能
 
 ## セキュリティ
