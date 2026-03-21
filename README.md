@@ -1,5 +1,7 @@
 # fp-checker
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-GitHub%20Sponsors-ea4aaa?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/sotanengel)
+
 `fp-checker` is a Rust-powered checker for Python codebases that reports functions which violate functional-programming-oriented rules. It provides both a CLI and a Python API, and can output results in text, JSON, or SARIF. In addition to built-in rules, you can add custom rules through configuration only.
 
 ## English Summary
@@ -19,6 +21,12 @@
 - Development setup: [docs/development.md](docs/development.md)
 - CI / security: [docs/quality-and-security.md](docs/quality-and-security.md)
 
+## Support
+
+If `fp-checker` helps your work, you can support ongoing maintenance on GitHub Sponsors:
+
+- https://github.com/sponsors/sotanengel
+
 ## 日本語
 
 Python コードを解析し、関数型プログラミングのルールに反した関数を検査する Rust 製ツールです。CLI と Python API の両方を提供し、結果は text / JSON / SARIF の各形式で出力できます。組み込みルールに加えて、設定ファイルだけで custom rule を追加できます。
@@ -31,6 +39,12 @@ Python コードを解析し、関数型プログラミングのルールに反�
 - 設定ファイル仕様: [docs/configuration.md](docs/configuration.md)
 - 開発方法と Dev Container: [docs/development.md](docs/development.md)
 - CI / セキュリティ方針: [docs/quality-and-security.md](docs/quality-and-security.md)
+
+## スポンサー
+
+`fp-checker` の継続開発を支援する場合は、GitHub Sponsors からお願いします。
+
+- https://github.com/sponsors/sotanengel
 
 ## 現在の実装範囲
 
