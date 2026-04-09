@@ -35,3 +35,7 @@ manifest-path = "crates/fp_checker_py/Cargo.toml"
 module-name = "fp_checker._fp_checker"
 bindings = "pyo3"
 python-source = "python"
+
+[[tool.uv.index]]
+url = "https://pypi.flatt.tech/simple/"
+default = true
