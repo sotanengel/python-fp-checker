@@ -1,5 +1,5 @@
 filelock==3.25.2; python_version >= "3.12"
 jsonschema==4.26.0
-maturin==1.12.6
+maturin==1.14.1
 pip-audit==2.10.0
 pre-commit==4.5.1
