@@ -1,4 +1,4 @@
-filelock==3.25.2; python_version >= "3.12"
+filelock==3.29.7; python_version >= "3.12"
 jsonschema==4.26.0
 maturin==1.12.6
 pip-audit==2.10.0
