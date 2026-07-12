@@ -49,11 +49,15 @@ jobs:
       fail-fast: false
       matrix:
         python-version: ["3.12", "3.13", "3.14"]
+    env:
+      CARGO_HOME: ${{ github.workspace }}/.cargo-${{ matrix.python-version }}
+      RUSTUP_HOME: ${{ github.workspace }}/.rustup-${{ matrix.python-version }}
     steps:
       - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6.0.3
       - uses: dtolnay/rust-toolchain@master
         with:
           toolchain: 1.94.0
+          components: rustfmt, clippy
       - uses: actions/setup-python@a309ff8b426b58ec0e2a45f0f869d46889d02405 # v6.2.0
         with:
           python-version: ${{ matrix.python-version }}
